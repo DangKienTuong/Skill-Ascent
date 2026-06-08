@@ -42,9 +42,12 @@ import {
   GripVertical,
   Lightbulb,
   BookOpen,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -92,6 +95,34 @@ function LabCanvas({ lab, onValidated }: LabCanvasProps) {
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [taskResults, setTaskResults] = useState<LabTaskResult[]>([]);
   const [lastAttempt, setLastAttempt] = useState<LabAttempt | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+
+  const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
+
+  const updateSelectedLabel = useCallback(
+    (label: string) => {
+      if (!selectedNodeId) return;
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === selectedNodeId
+            ? { ...n, data: { ...n.data, label } }
+            : n,
+        ),
+      );
+    },
+    [selectedNodeId, setNodes],
+  );
+
+  const deleteSelectedNode = useCallback(() => {
+    if (!selectedNodeId) return;
+    setNodes((nds) => nds.filter((n) => n.id !== selectedNodeId));
+    setEdges((eds) =>
+      eds.filter(
+        (e) => e.source !== selectedNodeId && e.target !== selectedNodeId,
+      ),
+    );
+    setSelectedNodeId(null);
+  }, [selectedNodeId, setNodes, setEdges]);
 
   const onConnect = useCallback(
     (connection: Connection) =>
@@ -189,6 +220,7 @@ function LabCanvas({ lab, onValidated }: LabCanvasProps) {
     setEdges([]);
     setTaskResults([]);
     setLastAttempt(null);
+    setSelectedNodeId(null);
   };
 
   const resultByTaskId = new Map(taskResults.map((r) => [r.taskId, r]));
@@ -253,6 +285,8 @@ function LabCanvas({ lab, onValidated }: LabCanvasProps) {
           onInit={setRfInstance}
           onDrop={onDrop}
           onDragOver={onDragOver}
+          onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+          onPaneClick={() => setSelectedNodeId(null)}
           fitView
           proOptions={{ hideAttribution: true }}
         >
@@ -293,6 +327,58 @@ function LabCanvas({ lab, onValidated }: LabCanvasProps) {
               <p className="text-sm">
                 Drag components from the left to start building
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Component property panel — appears when a node is selected */}
+        {selectedNode && (
+          <div className="absolute bottom-3 left-3 z-10 w-64 rounded-lg border bg-white dark:bg-slate-800 shadow-lg animate-in fade-in slide-in-from-bottom-2">
+            <div className="flex items-center justify-between border-b px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5" /> Properties
+              </p>
+              <button
+                type="button"
+                onClick={() => setSelectedNodeId(null)}
+                className="text-slate-400 hover:text-slate-600"
+                aria-label="Close properties"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-3 space-y-3">
+              <div>
+                <p className="text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Type
+                </p>
+                <Badge variant="secondary" className="text-xs">
+                  {(selectedNode.data?.componentType as string) ?? "Unknown"}
+                </Badge>
+              </div>
+              <div>
+                <label
+                  htmlFor="node-label"
+                  className="block text-[11px] font-semibold text-slate-400 uppercase mb-1"
+                >
+                  Label
+                </label>
+                <Input
+                  id="node-label"
+                  value={(selectedNode.data?.label as string) ?? ""}
+                  onChange={(e) => updateSelectedLabel(e.target.value)}
+                  className="h-8 text-sm"
+                  placeholder="Component name"
+                />
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={deleteSelectedNode}
+                className="w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="w-4 h-4 mr-1.5" /> Delete component
+              </Button>
             </div>
           </div>
         )}

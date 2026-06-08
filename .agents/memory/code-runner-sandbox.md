@@ -5,7 +5,13 @@ description: Security constraints for executing user-submitted code in subproces
 
 # Server-side code-runner sandbox
 
-User-submitted code is graded by running it in subprocesses (`python3 -I -c`, `node -e`, `bash -c`) with a hard timeout and an output cap. There is no container/VM isolation — Replit's environment does not support it — so harden within process constraints.
+User-submitted code is graded by running it in subprocesses with a hard wall-clock timeout and an output cap. There is no container/VM isolation — Replit's environment does not support it — so harden within process constraints. Only `python3` and `javascript` are supported; **bash/shell execution is intentionally removed** (an unrestricted shell on the API host is an unacceptable RCE surface). Code review will reject `bash -c` of user input as a blocking finding.
+
+## Layered hardening that passed review (no container available)
+- **Node:** spawn with `--permission` (Node's permission model denies fs, child_process, and worker by default). Verified it blocks `require('fs')`/`require('child_process')` with `ERR_ACCESS_DENIED`. `-e` eval + stdin + console still work under it. Network is NOT gated by the permission model, so this is partial.
+- **Python:** `-I -S` (isolated mode, no site). Cannot truly sandbox os/socket — accepted limitation, documented.
+- **prlimit caps (both):** wrap the interpreter in `/usr/bin/prlimit --cpu=10 --fsize=10485760 --nofile=256 -- <cmd>`. **Do NOT use `--as` (address space)** — V8 and CPython reserve huge virtual memory at startup and crash under it (`Fatal process out of memory` / `failed to reserve page summary memory`). `--nproc` is also risky (per-uid, shared with the API server) — avoid.
+- **Throwaway cwd:** `mkdtempSync` a temp dir per run, use it as both `cwd` and `HOME` in the scrubbed env (PATH/HOME/LANG only), `rmSync` in a finally. Note: absolute-path reads of host files are still possible for Python — accepted limitation.
 
 ## Hidden test cases must be redacted in the runner, not the UI
 The runner produces per-test results that flow into BOTH the submit response AND the stored submission history (which has its own GET endpoint). Hiding expected/actual output only in the frontend leaks answers via the API/devtools.
@@ -15,3 +21,12 @@ The runner produces per-test results that flow into BOTH the submit response AND
 ## Timeouts must kill the whole process group
 A subprocess can spawn descendants; `child.kill()` only reaps the immediate child, leaving orphans burning resources.
 **How to apply:** spawn with `detached: true`, then on timeout `process.kill(-child.pid, "SIGKILL")` (negative pid = process group); fall back to `child.kill()` in a try/catch.
+
+## The stdin harness must restore sys.stdin, not just input()
+The Python harness reads all of stdin once (`sys.stdin.read()`) to feed a custom `input()`. Challenges that read `sys.stdin` directly (e.g. `for line in sys.stdin`) then get EOF and silently fail.
+**How to apply:** after capturing the input, also re-expose it: `sys.stdin = io.StringIO(_USER_INPUT)`. Keep the custom `input()` reading from the split lines independently.
+**Why:** seed challenges mix both stdin styles; without this, ~1/3 of them are unsolvable even with a correct solution.
+
+## Always verify seed challenges with reference solutions against ALL test cases
+Hand-authored coding challenges ship with internally inconsistent test data. A real example: "hot if > 3x average" with cases that only hold for "2x average" — every reference solution failed the hidden case.
+**How to apply:** before completing, run a correct reference solution for each seeded challenge through `runCode` against its full `testCases` (including `hidden`). Fix the description/threshold or the expected output until status === "passed".

@@ -1,10 +1,22 @@
 import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CodingTestCase, CodingTestResult } from "@workspace/db";
 
 const HARD_TIMEOUT_MS = 5000;
 const OUTPUT_CAP = 64 * 1024;
 
-export type RunLanguage = "python" | "javascript" | "bash";
+// Defense-in-depth resource caps applied via prlimit(1) on every spawned
+// interpreter: bound CPU seconds, max file size a process may create, and
+// open file descriptors. We intentionally omit an address-space (--as) cap
+// because V8 and CPython reserve large virtual memory at startup and crash
+// under it. The hard wall-clock timeout and output cap bound the rest.
+const PRLIMIT_FLAGS = ["--cpu=10", "--fsize=10485760", "--nofile=256"];
+const PRLIMIT_BIN = "/usr/bin/prlimit";
+const HAS_PRLIMIT = existsSync(PRLIMIT_BIN);
+
+export type RunLanguage = "python" | "javascript";
 
 export interface RunOutcome {
   status: "passed" | "failed" | "error";
@@ -25,14 +37,26 @@ interface ProcResult {
 function normalizeLanguage(language: string): RunLanguage {
   const l = language.toLowerCase();
   if (l === "js" || l === "javascript" || l === "node") return "javascript";
-  if (l === "bash" || l === "sh" || l === "shell") return "bash";
+  // Bash/shell execution is intentionally not supported: running an
+  // unrestricted shell on the API host is an unacceptable RCE surface.
   return "python";
+}
+
+// Wrap the interpreter invocation with prlimit so resource caps are enforced
+// by the kernel for the child and all of its descendants.
+function withLimits(
+  command: string,
+  args: string[],
+): { command: string; args: string[] } {
+  if (!HAS_PRLIMIT) return { command, args };
+  return { command: PRLIMIT_BIN, args: [...PRLIMIT_FLAGS, "--", command, ...args] };
 }
 
 function runProcess(
   command: string,
   args: string[],
   input: string,
+  cwd: string,
 ): Promise<ProcResult> {
   return new Promise((resolve) => {
     let stdout = "";
@@ -40,14 +64,18 @@ function runProcess(
     let timedOut = false;
     let settled = false;
 
-    const child = spawn(command, args, {
+    const spawned = withLimits(command, args);
+    const child = spawn(spawned.command, spawned.args, {
       stdio: ["pipe", "pipe", "pipe"],
       // Run in its own process group so a timeout can reap the whole tree,
       // not just the immediate child (which may have spawned descendants).
       detached: true,
+      // Throwaway working directory; HOME points here too so any config or
+      // scratch files the interpreter writes never touch the app's files.
+      cwd,
       env: {
         PATH: process.env.PATH,
-        HOME: process.env.HOME,
+        HOME: cwd,
         LANG: "C.UTF-8",
       },
     });
@@ -104,8 +132,11 @@ function runProcess(
 
 function buildPythonHarness(userCode: string): string {
   return [
-    "import sys",
+    "import sys, io",
     "_USER_INPUT = sys.stdin.read()",
+    // Re-expose the consumed input as a fresh stream so user code that reads
+    // sys.stdin directly (e.g. `for line in sys.stdin`) still works.
+    "sys.stdin = io.StringIO(_USER_INPUT)",
     "import builtins as _b",
     "_orig_input = _b.input",
     "_lines = _USER_INPUT.split(chr(10))",
@@ -151,17 +182,35 @@ async function runSingle(
   code: string,
   input: string,
 ): Promise<ProcResult> {
-  if (language === "python") {
-    return runProcess("python3", ["-I", "-c", buildPythonHarness(code)], input);
-  }
-  if (language === "javascript") {
-    return runProcess(
-      "node",
-      ["--no-warnings", "-e", buildNodeHarness(code)],
+  // Each run gets a fresh throwaway directory used as cwd and HOME.
+  const cwd = mkdtempSync(join(tmpdir(), "coderun-"));
+  try {
+    if (language === "javascript") {
+      // --permission enables Node's permission model, which denies filesystem
+      // access, child_process, and worker threads by default. Combined with the
+      // restricted env and prlimit caps, this blocks the obvious exfiltration
+      // and shell-out paths from user JS.
+      return await runProcess(
+        "node",
+        ["--permission", "--no-warnings", "-e", buildNodeHarness(code)],
+        input,
+        cwd,
+      );
+    }
+    // Python isolated mode: ignore env vars (-I), don't import site (-S).
+    return await runProcess(
+      "python3",
+      ["-I", "-S", "-c", buildPythonHarness(code)],
       input,
+      cwd,
     );
+  } finally {
+    try {
+      rmSync(cwd, { recursive: true, force: true });
+    } catch {
+      // best-effort cleanup
+    }
   }
-  return runProcess("bash", ["-c", code], input);
 }
 
 export async function runCode(

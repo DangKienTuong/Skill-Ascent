@@ -6,7 +6,7 @@ export interface SeedCodingChallenge {
   certSlug: string | null;
   title: string;
   description: string;
-  language: "python" | "javascript" | "bash";
+  language: "python" | "javascript";
   difficulty: "Easy" | "Medium" | "Hard";
   topic: string;
   starterCode: string;
@@ -287,11 +287,12 @@ export const CODING_CHALLENGES: SeedCodingChallenge[] = [
     certSlug: "gcp-ace",
     title: "Count ERROR Log Lines",
     description:
-      "Cloud Logging exports a log file on standard input. Count the number of lines that contain the word ERROR (case sensitive) and print the count. A classic bash one-liner task.",
-    language: "bash",
+      "Cloud Logging exports a log file on standard input. Count the number of lines that contain the word ERROR (case sensitive) and print the count.",
+    language: "python",
     difficulty: "Easy",
     topic: "Operations & Access",
-    starterCode: "# Count lines containing ERROR from stdin\n",
+    starterCode:
+      "import sys\n# Count lines containing ERROR from stdin and print the count\n",
     examples: ["INFO ok / ERROR bad / ERROR oops  ->  2"],
     constraints: ["Case-sensitive match of ERROR"],
     testCases: [
@@ -307,8 +308,8 @@ export const CODING_CHALLENGES: SeedCodingChallenge[] = [
       },
     ],
     hints: [
-      "grep -c matches and counts lines.",
-      "Try: grep -c ERROR  (it reads stdin by default).",
+      "Iterate over sys.stdin and test if 'ERROR' is in each line.",
+      "count = sum(1 for line in sys.stdin if 'ERROR' in line); print(count)",
     ],
     timeLimitSeconds: 0,
     orderIndex: 9,
@@ -318,13 +319,13 @@ export const CODING_CHALLENGES: SeedCodingChallenge[] = [
     certSlug: "aws-saa-c03",
     title: "Hot Partition Detector",
     description:
-      "Given access counts per DynamoDB partition key (one integer per line, blank line ends input), a partition is 'hot' if it receives more than 3x the average. Print how many hot partitions exist.",
+      "Given access counts per DynamoDB partition key (one integer per line, blank line ends input), a partition is 'hot' if it receives more than 2x the average. Print how many hot partitions exist.",
     language: "python",
     difficulty: "Hard",
     topic: "High-Performing Architecture",
     starterCode:
-      "import sys\ncounts = []\nfor line in sys.stdin:\n    line = line.strip()\n    if line == '':\n        break\n    counts.append(int(line))\n# Print number of hot partitions (> 3x average)\n",
-    examples: ["10 10 10 50  ->  1 (50 > 3x avg of 20)"],
+      "import sys\ncounts = []\nfor line in sys.stdin:\n    line = line.strip()\n    if line == '':\n        break\n    counts.append(int(line))\n# Print number of hot partitions (> 2x average)\n",
+    examples: ["10 10 10 50  ->  1 (50 > 2x avg of 20)"],
     constraints: ["At least one partition"],
     testCases: [
       {
