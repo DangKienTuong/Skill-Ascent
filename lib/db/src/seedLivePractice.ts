@@ -397,6 +397,7 @@ export const LABS: SeedLab[] = [
         id: "alb",
         title: "Add an Application Load Balancer",
         description: "Distribute incoming traffic across instances.",
+        hint: "Drag a Load Balancer onto the canvas.",
         rules: [{ type: "component_exists", componentType: "ALB" }],
       },
       {
@@ -410,19 +411,22 @@ export const LABS: SeedLab[] = [
         id: "alb-ec2",
         title: "Connect the ALB to your EC2 instances",
         description: "The load balancer must route to compute.",
+        hint: "Drag from the Load Balancer's handle to each EC2 instance.",
         rules: [{ type: "edge_exists", fromType: "ALB", toType: "EC2" }],
       },
       {
         id: "rds",
         title: "Attach a managed database",
         description: "Add an RDS instance and connect EC2 to it.",
+        hint: "Add RDS, then draw an edge from an EC2 instance to it.",
         rules: [
           { type: "component_exists", componentType: "RDS" },
           { type: "edge_exists", fromType: "EC2", toType: "RDS" },
         ],
       },
     ],
-    guideUrl: null,
+    guideUrl:
+      "https://docs.aws.amazon.com/whitepapers/latest/web-application-hosting-best-practices/an-aws-cloud-architecture-for-web-hosting.html",
     orderIndex: 0,
   },
   {
@@ -440,12 +444,14 @@ export const LABS: SeedLab[] = [
         id: "s3",
         title: "Add an S3 bucket",
         description: "Images are uploaded here.",
+        hint: "Drag an S3 Bucket onto the canvas.",
         rules: [{ type: "component_exists", componentType: "S3" }],
       },
       {
         id: "lambda",
         title: "Add a Lambda function",
         description: "Processes each uploaded image.",
+        hint: "Drag a Lambda function onto the canvas.",
         rules: [{ type: "component_exists", componentType: "Lambda" }],
       },
       {
@@ -459,13 +465,15 @@ export const LABS: SeedLab[] = [
         id: "ddb",
         title: "Store metadata in DynamoDB",
         description: "Add DynamoDB and connect Lambda to it.",
+        hint: "Add DynamoDB, then draw an edge from Lambda to it.",
         rules: [
           { type: "component_exists", componentType: "DynamoDB" },
           { type: "edge_exists", fromType: "Lambda", toType: "DynamoDB" },
         ],
       },
     ],
-    guideUrl: null,
+    guideUrl:
+      "https://docs.aws.amazon.com/lambda/latest/dg/with-s3-example.html",
     orderIndex: 1,
   },
   {
@@ -483,12 +491,14 @@ export const LABS: SeedLab[] = [
         id: "vpc",
         title: "Establish the VPC boundary",
         description: "Contain all tiers within a single VPC.",
+        hint: "Drag a VPC onto the canvas.",
         rules: [{ type: "component_exists", componentType: "VPC" }],
       },
       {
         id: "web",
         title: "Load-balanced web tier",
         description: "ALB in front of web instances.",
+        hint: "Add a Load Balancer and connect it to your EC2 instances.",
         rules: [
           { type: "component_exists", componentType: "ALB" },
           { type: "edge_exists", fromType: "ALB", toType: "EC2" },
@@ -498,19 +508,22 @@ export const LABS: SeedLab[] = [
         id: "app",
         title: "Application tier",
         description: "Run at least two EC2 instances for the app layer.",
+        hint: "Add at least two EC2 instances.",
         rules: [{ type: "component_count", componentType: "EC2", count: 2 }],
       },
       {
         id: "data",
         title: "Database tier",
         description: "Connect the app tier to RDS.",
+        hint: "Add RDS and draw an edge from an EC2 instance to it.",
         rules: [
           { type: "component_exists", componentType: "RDS" },
           { type: "edge_exists", fromType: "EC2", toType: "RDS" },
         ],
       },
     ],
-    guideUrl: null,
+    guideUrl:
+      "https://docs.aws.amazon.com/whitepapers/latest/serverless-multi-tier-architectures-api-gateway-lambda/three-tier-architecture-overview.html",
     orderIndex: 2,
   },
   {
@@ -528,18 +541,21 @@ export const LABS: SeedLab[] = [
         id: "vpc",
         title: "Create a VPC network",
         description: "Private networking for your resources.",
+        hint: "Drag a VPC Network onto the canvas.",
         rules: [{ type: "component_exists", componentType: "VPC" }],
       },
       {
         id: "run",
         title: "Deploy a Cloud Run service",
         description: "Serverless containers for your app.",
+        hint: "Drag a Cloud Run service onto the canvas.",
         rules: [{ type: "component_exists", componentType: "CloudRun" }],
       },
       {
         id: "sql",
         title: "Connect to Cloud SQL",
         description: "Add Cloud SQL and connect Cloud Run to it.",
+        hint: "Add Cloud SQL, then draw an edge from Cloud Run to it.",
         rules: [
           { type: "component_exists", componentType: "CloudSQL" },
           { type: "edge_exists", fromType: "CloudRun", toType: "CloudSQL" },
@@ -549,13 +565,14 @@ export const LABS: SeedLab[] = [
         id: "storage",
         title: "Serve assets from Cloud Storage",
         description: "Add a Cloud Storage bucket and wire it to Cloud Run.",
+        hint: "Add Cloud Storage, then draw an edge from Cloud Run to it.",
         rules: [
           { type: "component_exists", componentType: "CloudStorage" },
           { type: "edge_exists", fromType: "CloudRun", toType: "CloudStorage" },
         ],
       },
     ],
-    guideUrl: null,
+    guideUrl: "https://cloud.google.com/run/docs/quickstarts/deploy-container",
     orderIndex: 3,
   },
   {
@@ -573,37 +590,43 @@ export const LABS: SeedLab[] = [
         id: "vnet",
         title: "Create a Virtual Network",
         description: "All resources live inside the VNet.",
+        hint: "Drag a Virtual Network onto the canvas.",
         rules: [{ type: "component_exists", componentType: "VNet" }],
       },
       {
         id: "lb",
         title: "Add a Load Balancer",
         description: "Distribute traffic to VMs.",
+        hint: "Drag a Load Balancer onto the canvas.",
         rules: [{ type: "component_exists", componentType: "LoadBalancer" }],
       },
       {
         id: "vms",
         title: "Run two Virtual Machines",
         description: "Provide redundancy with two VMs.",
+        hint: "Add at least two Virtual Machines.",
         rules: [{ type: "component_count", componentType: "VM", count: 2 }],
       },
       {
         id: "lb-vm",
         title: "Connect Load Balancer to VMs",
         description: "Route incoming traffic to compute.",
+        hint: "Draw an edge from the Load Balancer to each VM.",
         rules: [{ type: "edge_exists", fromType: "LoadBalancer", toType: "VM" }],
       },
       {
         id: "sql",
         title: "Attach Azure SQL Database",
         description: "Connect the VMs to a managed database.",
+        hint: "Add Azure SQL, then draw an edge from a VM to it.",
         rules: [
           { type: "component_exists", componentType: "SQLDatabase" },
           { type: "edge_exists", fromType: "VM", toType: "SQLDatabase" },
         ],
       },
     ],
-    guideUrl: null,
+    guideUrl:
+      "https://learn.microsoft.com/en-us/azure/architecture/reference-architectures/n-tier/n-tier-sql-server",
     orderIndex: 4,
   },
 ];

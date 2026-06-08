@@ -199,7 +199,9 @@ export default function CodingChallenge({
   // Timed mode
   const [timerActive, setTimerActive] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [lockedByTimer, setLockedByTimer] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const autoSubmittedRef = useRef(false);
 
   // Initialize editor with starter code once the challenge loads.
   useEffect(() => {
@@ -290,8 +292,31 @@ export default function CodingChallenge({
 
   const startTimer = () => {
     setElapsed(0);
+    setLockedByTimer(false);
+    autoSubmittedRef.current = false;
     setTimerActive(true);
   };
+
+  // Timed mode: when the limit is reached, auto-submit the current code once
+  // and lock further editing/running so the attempt is final.
+  useEffect(() => {
+    if (
+      timerActive &&
+      timeLimit > 0 &&
+      elapsed >= timeLimit &&
+      !autoSubmittedRef.current
+    ) {
+      autoSubmittedRef.current = true;
+      setTimerActive(false);
+      setLockedByTimer(true);
+      toast({
+        title: "Time's up",
+        description: "Your latest code was submitted automatically.",
+        variant: "destructive",
+      });
+      void handleSubmit();
+    }
+  }, [elapsed, timeLimit, timerActive]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLoading) {
     return (
@@ -565,6 +590,7 @@ export default function CodingChallenge({
                 automaticLayout: true,
                 tabSize: 2,
                 padding: { top: 12 },
+                readOnly: lockedByTimer,
               }}
             />
           </div>
@@ -572,7 +598,7 @@ export default function CodingChallenge({
             <Button
               variant="outline"
               onClick={handleRun}
-              disabled={busy}
+              disabled={busy || lockedByTimer}
               className="bg-transparent text-white border-slate-600 hover:bg-slate-700 hover:text-white"
             >
               {runMutation.isPending ? (
@@ -582,7 +608,7 @@ export default function CodingChallenge({
               )}
               Run
             </Button>
-            <Button onClick={handleSubmit} disabled={busy}>
+            <Button onClick={handleSubmit} disabled={busy || lockedByTimer}>
               {submitMutation.isPending ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : (

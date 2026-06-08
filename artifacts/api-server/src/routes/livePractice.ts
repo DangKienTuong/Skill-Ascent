@@ -33,8 +33,13 @@ interface LabComponentSpec {
 const LAB_PALETTES: Record<string, LabComponentSpec[]> = {
   AWS: [
     { type: "VPC", label: "VPC", category: "Networking" },
+    { type: "Subnet", label: "Subnet", category: "Networking" },
+    { type: "InternetGateway", label: "Internet Gateway", category: "Networking" },
+    { type: "RouteTable", label: "Route Table", category: "Networking" },
+    { type: "SecurityGroup", label: "Security Group", category: "Networking" },
     { type: "ALB", label: "Load Balancer", category: "Networking" },
     { type: "EC2", label: "EC2 Instance", category: "Compute" },
+    { type: "AutoScalingGroup", label: "Auto Scaling Group", category: "Compute" },
     { type: "Lambda", label: "Lambda", category: "Compute" },
     { type: "S3", label: "S3 Bucket", category: "Storage" },
     { type: "RDS", label: "RDS Database", category: "Database" },
@@ -347,10 +352,14 @@ router.get("/labs", requireAuth, async (req, res) => {
     }
   }
   if (typeof req.query.provider === "string") {
-    conditions.push(eq(labSimulationsTable.provider, req.query.provider));
+    conditions.push(
+      sql`lower(${labSimulationsTable.provider}) = ${req.query.provider.toLowerCase()}`,
+    );
   }
   if (typeof req.query.difficulty === "string") {
-    conditions.push(eq(labSimulationsTable.difficulty, req.query.difficulty));
+    conditions.push(
+      sql`lower(${labSimulationsTable.difficulty}) = ${req.query.difficulty.toLowerCase()}`,
+    );
   }
 
   const labs = await db

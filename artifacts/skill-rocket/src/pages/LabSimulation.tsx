@@ -40,6 +40,8 @@ import {
   Loader2,
   PartyPopper,
   GripVertical,
+  Lightbulb,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -361,6 +363,12 @@ function LabCanvas({ lab, onValidated }: LabCanvasProps) {
                         {result.feedback}
                       </p>
                     )}
+                    {task.hint && !isPassed && (
+                      <p className="text-xs text-blue-600 mt-1.5 flex items-start gap-1">
+                        <Lightbulb className="w-3 h-3 shrink-0 mt-0.5" />
+                        <span>{task.hint}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -446,11 +454,21 @@ export default function LabSimulation({
             </div>
           </div>
         </div>
-        <div className="mt-3 rounded-lg bg-blue-50 border border-blue-100 px-4 py-2.5">
+        <div className="mt-3 rounded-lg bg-blue-50 border border-blue-100 px-4 py-2.5 flex items-start justify-between gap-4">
           <p className="text-sm text-blue-900">
             <span className="font-semibold">Goal: </span>
             {lab.goal}
           </p>
+          {lab.guideUrl && (
+            <a
+              href={lab.guideUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline"
+            >
+              <BookOpen className="w-4 h-4" /> Guide
+            </a>
+          )}
         </div>
       </div>
 
