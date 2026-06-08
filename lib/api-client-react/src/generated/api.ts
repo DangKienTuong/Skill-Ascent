@@ -40,6 +40,7 @@ import type {
   ListCertificationsParams,
   ListExamSessionsParams,
   ListQuestionsParams,
+  NextQuestionResult,
   Question,
   SubmitExamInput,
   TeamReadiness,
@@ -833,6 +834,76 @@ export function useGetExamSession<TData = Awaited<ReturnType<typeof getExamSessi
 
 
 
+
+export const getNextQuestionUrl = (id: number,) => {
+
+
+
+
+  return `/api/exam-sessions/${id}/next-question`
+}
+
+/**
+ * @summary Get the next adaptive practice question based on performance
+ */
+export const nextQuestion = async (id: number, options?: RequestInit): Promise<NextQuestionResult> => {
+
+  return customFetch<NextQuestionResult>(getNextQuestionUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getNextQuestionMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nextQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof nextQuestion>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['nextQuestion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof nextQuestion>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  nextQuestion(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type NextQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof nextQuestion>>>
+
+    export type NextQuestionMutationError = ErrorType<Error>
+
+    /**
+ * @summary Get the next adaptive practice question based on performance
+ */
+export const useNextQuestion = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof nextQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof nextQuestion>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getNextQuestionMutationOptions(options));
+    }
 
 export const getSubmitAnswerUrl = (id: number,) => {
 

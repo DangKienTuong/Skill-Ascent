@@ -50,23 +50,38 @@ export default function ExamSession({ params }: { params: { sessionId: string } 
   const currentQuestion = questions[currentIndex];
   const isLastQuestion = currentIndex === (sessionData?.session.totalQuestions || 0) - 1;
 
-  // We could have a real timer, but for now we just show elapsed time.
+  // Timed mock exam: count down from the certification's allotted exam time,
+  // anchored to the real session start so a page refresh stays accurate.
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const autoSubmitted = useRef(false);
   useEffect(() => {
-    const interval = setInterval(() => {
-      setElapsedSeconds(Math.floor((Date.now() - startTime.current) / 1000));
-    }, 1000);
+    const startedAtMs = sessionData
+      ? new Date(sessionData.session.startedAt).getTime()
+      : startTime.current;
+    const tick = () =>
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)));
+    tick();
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [sessionData]);
+
+  const durationSeconds = (sessionData?.session.examDurationMinutes ?? 0) * 60;
+  const remainingSeconds =
+    durationSeconds > 0 ? Math.max(0, durationSeconds - elapsedSeconds) : null;
+  const isExpired = remainingSeconds !== null && remainingSeconds <= 0;
+  const isLowTime = remainingSeconds !== null && remainingSeconds <= 60;
 
   const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
     const s = secs % 60;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    const mm = m.toString().padStart(2, "0");
+    const ss = s.toString().padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
   };
 
   const handleOptionToggle = (optionId: number) => {
-    if (!currentQuestion) return;
+    if (!currentQuestion || isExpired) return;
     
     setAnswers(prev => {
       const currentSelection = prev[currentQuestion.id] || [];
@@ -116,6 +131,15 @@ export default function ExamSession({ params }: { params: { sessionId: string } 
     }
   };
 
+  // Auto-submit the moment the exam timer hits zero.
+  useEffect(() => {
+    if (isExpired && !autoSubmitted.current && sessionData) {
+      autoSubmitted.current = true;
+      void handleSubmitExam();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isExpired, sessionData]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-slate-50">
@@ -139,9 +163,20 @@ export default function ExamSession({ params }: { params: { sessionId: string } 
           {sessionData.session.certificationTitle}
         </div>
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2 text-indigo-300 font-mono text-lg bg-slate-800 px-3 py-1 rounded">
+          <div
+            className={`flex items-center gap-2 font-mono text-lg px-3 py-1 rounded transition-colors ${
+              remainingSeconds === null
+                ? "text-indigo-300 bg-slate-800"
+                : isLowTime
+                  ? "text-red-100 bg-red-600 animate-pulse"
+                  : "text-indigo-300 bg-slate-800"
+            }`}
+            title={remainingSeconds === null ? "Elapsed time" : "Time remaining"}
+          >
             <Clock className="w-4 h-4" />
-            {formatTime(elapsedSeconds)}
+            {remainingSeconds === null
+              ? formatTime(elapsedSeconds)
+              : formatTime(remainingSeconds)}
           </div>
           <AlertDialog>
             <AlertDialogTrigger asChild>

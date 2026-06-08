@@ -97,26 +97,74 @@ router.post("/exam-sessions", requireAuth, async (req, res) => {
     return;
   }
 
-  const conds = [eq(questionsTable.certificationId, Number(certificationId))];
-  if (topic) conds.push(eq(questionsTable.topic, String(topic)));
-  if (difficulty) conds.push(eq(questionsTable.difficulty, String(difficulty)));
+  // Adaptive practice: practice mode with no fixed difficulty selected. The
+  // session starts with a single question and grows one question at a time via
+  // the /next-question endpoint, with difficulty driven by recent performance.
+  const isAdaptive = mode === "practice" && !difficulty;
 
-  const count = questionCount ? Math.min(Number(questionCount), 50) : 10;
-  const picked = await db
-    .select({ id: questionsTable.id })
-    .from(questionsTable)
-    .where(and(...conds))
-    .orderBy(sql`random()`)
-    .limit(count);
+  const baseConds = [eq(questionsTable.certificationId, Number(certificationId))];
+  if (topic) baseConds.push(eq(questionsTable.topic, String(topic)));
 
-  if (picked.length === 0) {
-    res
-      .status(400)
-      .json({ error: "No questions available for this selection" });
-    return;
+  const target = questionCount ? Math.min(Number(questionCount), 50) : 10;
+
+  let questionIds: number[];
+  let totalQuestions: number;
+
+  if (isAdaptive) {
+    // Confirm a pool exists, then seed with one Medium question (fallback any).
+    const pool = await db
+      .select({ id: questionsTable.id })
+      .from(questionsTable)
+      .where(and(...baseConds))
+      .limit(1);
+    if (pool.length === 0) {
+      res
+        .status(400)
+        .json({ error: "No questions available for this selection" });
+      return;
+    }
+    const [first] = await db
+      .select({ id: questionsTable.id })
+      .from(questionsTable)
+      .where(and(...baseConds, eq(questionsTable.difficulty, "Medium")))
+      .orderBy(sql`random()`)
+      .limit(1);
+    let startId = first?.id;
+    if (startId == null) {
+      const [anyQ] = await db
+        .select({ id: questionsTable.id })
+        .from(questionsTable)
+        .where(and(...baseConds))
+        .orderBy(sql`random()`)
+        .limit(1);
+      startId = anyQ!.id;
+    }
+    questionIds = [startId];
+    totalQuestions = target;
+  } else {
+    const conds = [...baseConds];
+    if (difficulty)
+      conds.push(eq(questionsTable.difficulty, String(difficulty)));
+    const picked = await db
+      .select({ id: questionsTable.id })
+      .from(questionsTable)
+      .where(and(...conds))
+      .orderBy(sql`random()`)
+      .limit(
+        mode === "certification"
+          ? target
+          : Math.min(target, 50),
+      );
+
+    if (picked.length === 0) {
+      res
+        .status(400)
+        .json({ error: "No questions available for this selection" });
+      return;
+    }
+    questionIds = picked.map((p) => p.id);
+    totalQuestions = questionIds.length;
   }
-
-  const questionIds = picked.map((p) => p.id);
 
   const [session] = await db
     .insert(examSessionsTable)
@@ -128,7 +176,7 @@ router.post("/exam-sessions", requireAuth, async (req, res) => {
       difficulty: difficulty ? String(difficulty) : null,
       status: "in_progress",
       questionIds,
-      totalQuestions: questionIds.length,
+      totalQuestions,
     })
     .returning();
 
@@ -168,6 +216,170 @@ router.get("/exam-sessions/:id", requireAuth, async (req, res) => {
   });
 });
 
+const DIFFICULTY_LEVELS = ["Easy", "Medium", "Hard"] as const;
+
+router.post("/exam-sessions/:id/next-question", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const id = Number(req.params.id);
+  const session = await loadOwnedSession(userId, id);
+  if (!session) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (session.mode !== "practice" || session.difficulty) {
+    res
+      .status(409)
+      .json({ error: "This session is not an adaptive practice session" });
+    return;
+  }
+  if (session.status !== "in_progress") {
+    res.status(409).json({ error: "This session is no longer active" });
+    return;
+  }
+
+  // Target reached: the session has grown to its requested length.
+  if (session.questionIds.length >= session.totalQuestions) {
+    res.json({ done: true, difficulty: null, question: null });
+    return;
+  }
+
+  // Determine the next difficulty from recent performance. Walk the answered
+  // questions in order, using the most recent question's difficulty as the
+  // baseline: 2 trailing correct -> step up, 2 trailing wrong -> step down.
+  const answers = await db
+    .select({
+      questionId: examAnswersTable.questionId,
+      isCorrect: examAnswersTable.isCorrect,
+      difficulty: questionsTable.difficulty,
+      answeredAt: examAnswersTable.answeredAt,
+    })
+    .from(examAnswersTable)
+    .innerJoin(
+      questionsTable,
+      eq(examAnswersTable.questionId, questionsTable.id),
+    )
+    .where(eq(examAnswersTable.sessionId, id))
+    .orderBy(sql`${examAnswersTable.answeredAt} asc`);
+
+  let baselineIdx = 1; // Medium
+  if (answers.length > 0) {
+    const last = answers[answers.length - 1];
+    const li = DIFFICULTY_LEVELS.indexOf(last.difficulty as any);
+    if (li >= 0) baselineIdx = li;
+  }
+
+  let trailingCorrect = 0;
+  let trailingWrong = 0;
+  for (let i = answers.length - 1; i >= 0; i--) {
+    if (answers[i].isCorrect) {
+      if (trailingWrong > 0) break;
+      trailingCorrect++;
+    } else {
+      if (trailingCorrect > 0) break;
+      trailingWrong++;
+    }
+  }
+
+  let targetIdx = baselineIdx;
+  if (trailingCorrect >= 2) targetIdx = Math.min(baselineIdx + 1, 2);
+  else if (trailingWrong >= 2) targetIdx = Math.max(baselineIdx - 1, 0);
+
+  const baseConds = [eq(questionsTable.certificationId, session.certificationId)];
+  if (session.topic) baseConds.push(eq(questionsTable.topic, session.topic));
+
+  // Search the target difficulty first, then progressively nearby difficulties.
+  const order: number[] = [targetIdx];
+  for (let d = 1; d < DIFFICULTY_LEVELS.length; d++) {
+    if (targetIdx - d >= 0) order.push(targetIdx - d);
+    if (targetIdx + d <= 2) order.push(targetIdx + d);
+  }
+
+  let nextId: number | undefined;
+  let nextDifficulty: string | null = null;
+  for (const idx of order) {
+    const conds = [
+      ...baseConds,
+      eq(questionsTable.difficulty, DIFFICULTY_LEVELS[idx]),
+    ];
+    if (session.questionIds.length > 0) {
+      conds.push(sql`${questionsTable.id} NOT IN (${sql.join(
+        session.questionIds.map((qid) => sql`${qid}`),
+        sql`, `,
+      )})`);
+    }
+    const [q] = await db
+      .select({ id: questionsTable.id })
+      .from(questionsTable)
+      .where(and(...conds))
+      .orderBy(sql`random()`)
+      .limit(1);
+    if (q) {
+      nextId = q.id;
+      nextDifficulty = DIFFICULTY_LEVELS[idx];
+      break;
+    }
+  }
+
+  if (nextId == null) {
+    // Pool exhausted before reaching the target. End the session early and
+    // shrink the target to the number actually delivered so the final score
+    // denominator reflects the questions the user was actually given.
+    await db
+      .update(examSessionsTable)
+      .set({ totalQuestions: session.questionIds.length })
+      .where(
+        and(
+          eq(examSessionsTable.id, id),
+          eq(examSessionsTable.status, "in_progress"),
+        ),
+      );
+    res.json({ done: true, difficulty: null, question: null });
+    return;
+  }
+
+  // Append the selected question atomically. questionIds is a jsonb array, so
+  // we concatenate against the live column value (under the row lock Postgres
+  // takes during UPDATE) to prevent lost updates from concurrent calls. The
+  // length-equality guard is a compare-and-swap on the state we read above: if
+  // a concurrent request already advanced the session, the length no longer
+  // matches and this update affects zero rows, so only one requester wins per
+  // logical step. (The top-of-handler check guarantees the pre-read length is
+  // below totalQuestions, so this also enforces the cap.) The containment guard
+  // additionally rejects appending a duplicate id.
+  const [appended] = await db
+    .update(examSessionsTable)
+    .set({
+      questionIds: sql`${examSessionsTable.questionIds} || to_jsonb(${nextId}::int)`,
+    })
+    .where(
+      and(
+        eq(examSessionsTable.id, id),
+        eq(examSessionsTable.status, "in_progress"),
+        sql`NOT (${examSessionsTable.questionIds} @> to_jsonb(${nextId}::int))`,
+        sql`jsonb_array_length(${examSessionsTable.questionIds}) = ${session.questionIds.length}`,
+      ),
+    )
+    .returning({ questionIds: examSessionsTable.questionIds });
+
+  if (!appended) {
+    // A concurrent request advanced the session (added a question or reached
+    // the target). Ask the client to retry rather than risk a desynced
+    // session whose question was never persisted.
+    res
+      .status(409)
+      .json({ error: "Session was updated concurrently; please retry" });
+    return;
+  }
+
+  const map = await loadQuestionsWithOptions([nextId]);
+  const entry = map.get(nextId);
+  res.json({
+    done: false,
+    difficulty: nextDifficulty,
+    question: entry ? serializeQuestion(entry.question, entry.options) : null,
+  });
+});
+
 router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
   const userId = getUserId(res);
   const id = Number(req.params.id);
@@ -179,6 +391,23 @@ router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
   if (session.status !== "in_progress") {
     res.status(409).json({ error: "This session is no longer accepting answers" });
     return;
+  }
+  // Timed mock exam: reject answers submitted after the allotted exam time.
+  if (session.mode === "certification") {
+    const [cert] = await db
+      .select({ examDurationMinutes: certificationsTable.examDurationMinutes })
+      .from(certificationsTable)
+      .where(eq(certificationsTable.id, session.certificationId))
+      .limit(1);
+    if (cert) {
+      const deadlineMs =
+        session.startedAt.getTime() + cert.examDurationMinutes * 60_000;
+      // Small grace window to absorb clock skew / in-flight requests.
+      if (Date.now() > deadlineMs + 5_000) {
+        res.status(409).json({ error: "Exam time has expired" });
+        return;
+      }
+    }
   }
   const questionId = Number(req.body?.questionId);
   const selectedOptionIds: number[] = Array.isArray(req.body?.selectedOptionIds)

@@ -91,6 +91,7 @@ export const GetCertificationResponse = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),
@@ -176,6 +177,7 @@ export const ListExamSessionsResponseItem = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),
@@ -216,6 +218,7 @@ export const GetExamSessionResponse = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),
@@ -237,6 +240,33 @@ export const GetExamSessionResponse = zod.object({
   "orderIndex": zod.number()
 }))
 }))
+})
+
+
+/**
+ * @summary Get the next adaptive practice question based on performance
+ */
+export const NextQuestionParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const NextQuestionResponse = zod.object({
+  "done": zod.boolean(),
+  "difficulty": zod.string().nullish(),
+  "question": zod.union([zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "topic": zod.string(),
+  "difficulty": zod.string(),
+  "type": zod.string(),
+  "prompt": zod.string(),
+  "source": zod.string().nullish(),
+  "options": zod.array(zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "orderIndex": zod.number()
+}))
+}),zod.null()]).optional()
 })
 
 
@@ -281,6 +311,7 @@ export const SubmitExamSessionResponse = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),
@@ -335,6 +366,7 @@ export const GetExamSummaryResponse = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),
@@ -434,6 +466,7 @@ export const GetDashboardSummaryResponse = zod.object({
   "difficulty": zod.string().nullish(),
   "status": zod.string(),
   "totalQuestions": zod.number(),
+  "examDurationMinutes": zod.number().nullish(),
   "correctCount": zod.number().nullish(),
   "scorePercent": zod.number().nullish(),
   "timeSpentSeconds": zod.number().nullish(),

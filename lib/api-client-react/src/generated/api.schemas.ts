@@ -59,6 +59,8 @@ export interface ExamSession {
   status: string;
   totalQuestions: number;
   /** @nullable */
+  examDurationMinutes?: number | null;
+  /** @nullable */
   correctCount?: number | null;
   /** @nullable */
   scorePercent?: number | null;
@@ -147,6 +149,13 @@ export interface AnswerResult {
   correctOptionIds: number[];
   /** @nullable */
   explanation?: string | null;
+}
+
+export interface NextQuestionResult {
+  done: boolean;
+  /** @nullable */
+  difficulty?: string | null;
+  question?: Question | null;
 }
 
 export interface SubmitExamInput {

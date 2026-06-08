@@ -27,6 +27,7 @@ export * from './learningSource';
 export * from './listCertificationsParams';
 export * from './listExamSessionsParams';
 export * from './listQuestionsParams';
+export * from './nextQuestionResult';
 export * from './question';
 export * from './questionOption';
 export * from './reviewItem';

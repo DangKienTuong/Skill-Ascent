@@ -272,6 +272,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /exam-sessions/{id}/next-question:
+    post:
+      operationId: nextQuestion
+      tags: [exams]
+      summary: Get the next adaptive practice question based on performance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The next adaptive question, or done when the session is complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextQuestionResult"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Session is not an adaptive practice session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /exam-sessions/{id}/answers:
     post:
       operationId: submitAnswer
@@ -638,6 +669,8 @@ components:
           type: string
         totalQuestions:
           type: integer
+        examDurationMinutes:
+          type: ["integer", "null"]
         correctCount:
           type: ["integer", "null"]
         scorePercent:
@@ -700,6 +733,19 @@ components:
             type: integer
         explanation:
           type: ["string", "null"]
+
+    NextQuestionResult:
+      type: object
+      required: [done]
+      properties:
+        done:
+          type: boolean
+        difficulty:
+          type: ["string", "null"]
+        question:
+          oneOf:
+            - $ref: "#/components/schemas/Question"
+            - type: "null"
 
     SubmitExamInput:
       type: object

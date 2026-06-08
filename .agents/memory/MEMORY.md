@@ -1,1 +1,2 @@
 - [Exam integrity invariants](exam-integrity.md) — certification mode must never leak correctness/answer keys via any endpoint until the session is submitted; completed sessions are immutable.
+- [Session questionIds is jsonb](session-questionids-jsonb.md) — exam_sessions.question_ids is a jsonb array (number[]), NOT a native PG array; use jsonb ops + a length CAS for atomic appends.

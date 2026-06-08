@@ -5,7 +5,8 @@ import {
   useSubmitAnswer, 
   useSubmitExamSession,
   getGetExamSessionQueryKey,
-  useExplainQuestion
+  useExplainQuestion,
+  useNextQuestion
 } from "@workspace/api-client-react";
 import { 
   ArrowLeft,
@@ -32,6 +33,8 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
   const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
   const [results, setResults] = useState<Record<number, AnswerResult>>({});
   const [aiExplanations, setAiExplanations] = useState<Record<number, string>>({});
+  const [isLoadingNext, setIsLoadingNext] = useState(false);
+  const explainRequested = useRef<Set<number>>(new Set());
   
   const { data: sessionData, isLoading, refetch } = useGetExamSession(sessionId, {
     query: {
@@ -43,10 +46,15 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
   const submitAnswer = useSubmitAnswer();
   const submitExam = useSubmitExamSession();
   const explainQuestion = useExplainQuestion();
+  const nextQuestion = useNextQuestion();
 
   const questions = sessionData?.questions || [];
   const currentQuestion = questions[currentIndex];
-  const isLastQuestion = currentIndex === (sessionData?.session.totalQuestions || 0) - 1;
+  const totalQuestions = sessionData?.session.totalQuestions || 0;
+  // Adaptive practice sessions have no fixed difficulty and grow one question
+  // at a time; fixed-difficulty sessions are fully pre-loaded.
+  const isAdaptive = !!sessionData && !sessionData.session.difficulty;
+  const isLastQuestion = currentIndex === totalQuestions - 1;
   const currentResult = currentQuestion ? results[currentQuestion.id] : null;
 
   useEffect(() => {
@@ -90,25 +98,55 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
     }
   };
 
-  const handleExplainWithAi = async () => {
-    if (!currentQuestion || aiExplanations[currentQuestion.id]) return;
+  const requestAiExplanation = async (questionId: number, selected: number[]) => {
+    if (aiExplanations[questionId] || explainRequested.current.has(questionId)) return;
+    explainRequested.current.add(questionId);
     try {
       const result = await explainQuestion.mutateAsync({
-        id: currentQuestion.id,
-        data: { selectedOptionIds: selectedOptions },
+        id: questionId,
+        data: { selectedOptionIds: selected },
       });
-      setAiExplanations(prev => ({ ...prev, [currentQuestion.id]: result.explanation }));
+      setAiExplanations(prev => ({ ...prev, [questionId]: result.explanation }));
     } catch (error) {
+      explainRequested.current.delete(questionId);
       console.error("Failed to get AI explanation:", error);
     }
   };
 
-  const handleNext = () => {
+  // Instant AI explanation: as soon as a practice answer is graded, fetch an
+  // AI-generated explanation for the current question automatically.
+  useEffect(() => {
+    if (currentResult && currentQuestion && !aiExplanations[currentQuestion.id]) {
+      void requestAiExplanation(currentQuestion.id, selectedOptions);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentResult, currentQuestion?.id]);
+
+  const handleNext = async () => {
     if (isLastQuestion) {
       handleFinish();
-    } else {
-      setCurrentIndex(prev => prev + 1);
+      return;
     }
+    const nextIdx = currentIndex + 1;
+    // Adaptive sessions fetch the next question on demand based on performance.
+    if (isAdaptive && nextIdx >= questions.length) {
+      setIsLoadingNext(true);
+      try {
+        const result = await nextQuestion.mutateAsync({ id: sessionId });
+        if (result.done || !result.question) {
+          setIsLoadingNext(false);
+          handleFinish();
+          return;
+        }
+        await refetch();
+      } catch (error) {
+        console.error("Failed to load next question:", error);
+        setIsLoadingNext(false);
+        return;
+      }
+      setIsLoadingNext(false);
+    }
+    setCurrentIndex(nextIdx);
   };
 
   const handleFinish = async () => {
@@ -255,20 +293,14 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
                     </div>
                   </div>
                 ) : (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-4 border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold"
-                    disabled={explainQuestion.isPending}
-                    onClick={handleExplainWithAi}
-                  >
-                    {explainQuestion.isPending ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    ) : (
-                      <Sparkles className="w-4 h-4 mr-2" />
-                    )}
-                    Explain with AI
-                  </Button>
+                  <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                    <div className="flex items-center gap-2 text-blue-700">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span className="text-xs font-bold uppercase tracking-wider">
+                        Generating AI explanation...
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -293,9 +325,11 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
             size="lg" 
             className="w-full sm:w-auto bg-slate-900 hover:bg-slate-800 text-white font-bold"
             onClick={handleNext}
+            disabled={isLoadingNext}
           >
+            {isLoadingNext && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
             {isLastQuestion ? "View Results" : "Next Question"}
-            <ChevronRight className="w-5 h-5 ml-1" />
+            {!isLoadingNext && <ChevronRight className="w-5 h-5 ml-1" />}
           </Button>
         )}
       </div>

@@ -9,7 +9,8 @@ import {
   Users, 
   LogOut,
   Menu,
-  ChevronDown
+  ChevronDown,
+  UserCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -41,6 +42,7 @@ export default function AppShell({ children }: AppShellProps) {
     { name: "Certifications", href: "/certifications", icon: Award },
     { name: "Library", href: "/library", icon: BookOpen },
     ...(isManager ? [{ name: "Team Readiness", href: "/team", icon: Users }] : []),
+    { name: "Profile", href: "/profile", icon: UserCircle },
   ];
 
   const NavLinks = () => (

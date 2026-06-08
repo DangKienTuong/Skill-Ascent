@@ -27,7 +27,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -38,6 +37,7 @@ export default function CertificationDetail({ params }: { params: { id: string }
   const certId = parseInt(params.id);
   const [, setLocation] = useLocation();
   const [isStartingSession, setIsStartingSession] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   
   // Session Configuration State
   const [sessionMode, setSessionMode] = useState<"practice" | "certification">("practice");
@@ -54,6 +54,11 @@ export default function CertificationDetail({ params }: { params: { id: string }
 
   const createSession = useCreateExamSession();
 
+  const openSessionDialog = (mode: "practice" | "certification") => {
+    setSessionMode(mode);
+    setDialogOpen(true);
+  };
+
   const handleStartSession = async () => {
     setIsStartingSession(true);
     try {
@@ -67,6 +72,7 @@ export default function CertificationDetail({ params }: { params: { id: string }
         }
       });
       
+      setDialogOpen(false);
       setLocation(`/${sessionMode === "certification" ? "exam" : "practice"}/${session.session.id}`);
     } catch (error) {
       console.error("Failed to start session:", error);
@@ -184,13 +190,21 @@ export default function CertificationDetail({ params }: { params: { id: string }
               <CardTitle className="text-xl">Mission Control</CardTitle>
               <CardDescription>Start your preparation</CardDescription>
             </CardHeader>
-            <CardContent className="relative z-10 space-y-4">
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button className="w-full h-14 text-base font-bold bg-blue-600 hover:bg-blue-700 shadow-md flex items-center justify-center gap-2">
-                    <PlayCircle className="w-5 h-5" /> Start Practice Session
-                  </Button>
-                </DialogTrigger>
+            <CardContent className="relative z-10 space-y-3">
+              <Button
+                onClick={() => openSessionDialog("practice")}
+                className="w-full h-14 text-base font-bold bg-blue-600 hover:bg-blue-700 shadow-md flex items-center justify-center gap-2"
+              >
+                <PlayCircle className="w-5 h-5" /> Start Practice Session
+              </Button>
+              <Button
+                onClick={() => openSessionDialog("certification")}
+                variant="outline"
+                className="w-full h-14 text-base font-bold border-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50 shadow-sm flex items-center justify-center gap-2"
+              >
+                <Shield className="w-5 h-5" /> Start Mock Exam
+              </Button>
+              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogContent className="sm:max-w-[500px]">
                   <DialogHeader>
                     <DialogTitle>Configure Session</DialogTitle>

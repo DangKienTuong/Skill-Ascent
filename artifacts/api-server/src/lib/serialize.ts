@@ -47,7 +47,10 @@ export function serializeQuestion(q: Question, opts: QuestionOption[]) {
 
 export function serializeSession(
   session: ExamSession,
-  cert: Pick<Certification, "title" | "code" | "passingScore">,
+  cert: Pick<
+    Certification,
+    "title" | "code" | "passingScore" | "examDurationMinutes"
+  >,
 ) {
   return {
     id: session.id,
@@ -59,6 +62,7 @@ export function serializeSession(
     difficulty: session.difficulty,
     status: session.status,
     totalQuestions: session.totalQuestions,
+    examDurationMinutes: cert.examDurationMinutes,
     correctCount: session.correctCount,
     scorePercent: session.scorePercent,
     timeSpentSeconds: session.timeSpentSeconds,

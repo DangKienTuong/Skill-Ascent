@@ -20,6 +20,8 @@ export interface ExamSession {
   status: string;
   totalQuestions: number;
   /** @nullable */
+  examDurationMinutes?: number | null;
+  /** @nullable */
   correctCount?: number | null;
   /** @nullable */
   scorePercent?: number | null;

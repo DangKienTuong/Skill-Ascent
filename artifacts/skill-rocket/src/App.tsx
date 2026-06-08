@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, UserProfile, Show, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
@@ -137,6 +137,14 @@ function SignUpPage() {
   );
 }
 
+function ProfilePage() {
+  return (
+    <div className="p-4 sm:p-8 flex justify-center">
+      <UserProfile routing="path" path={`${basePath}/profile`} />
+    </div>
+  );
+}
+
 function ClerkQueryClientCacheInvalidator() {
   const { addListener } = useClerk();
   const queryClientLocal = useQueryClient();
@@ -202,6 +210,7 @@ function ClerkProviderWithRoutes() {
             <ProtectedRoute path="/results/:sessionId" component={Results} />
             <ProtectedRoute path="/library" component={Library} />
             <ProtectedRoute path="/team" component={Team} />
+            <ProtectedRoute path="/profile/:rest*?" component={ProfilePage} />
 
             <Route component={NotFound} />
           </Switch>
