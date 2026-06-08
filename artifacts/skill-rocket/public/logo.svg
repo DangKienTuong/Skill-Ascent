@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="rocketGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="flameGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#ef4444" />
+    </linearGradient>
+  </defs>
+  <!-- Background circle -->
+  <circle cx="128" cy="128" r="120" fill="#eff6ff" />
+  
+  <!-- Rocket Body -->
+  <path d="M128,40 C140,60 160,100 160,150 L96,150 C96,100 116,60 128,40 Z" fill="url(#rocketGrad)" />
+  
+  <!-- Fins -->
+  <path d="M160,120 L180,160 L160,150 Z" fill="#1e3a8a" />
+  <path d="M96,120 L76,160 L96,150 Z" fill="#1e3a8a" />
+  
+  <!-- Window -->
+  <circle cx="128" cy="110" r="14" fill="#93c5fd" stroke="#ffffff" stroke-width="4" />
+  
+  <!-- Flames -->
+  <path d="M116,150 L140,150 L128,190 Z" fill="url(#flameGrad)" />
+  <path d="M120,150 L136,150 L128,175 Z" fill="#fef08a" />
+</svg>

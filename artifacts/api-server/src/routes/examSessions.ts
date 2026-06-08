@@ -1,0 +1,345 @@
+import { Router, type IRouter } from "express";
+import {
+  db,
+  certificationsTable,
+  questionsTable,
+  questionOptionsTable,
+  examSessionsTable,
+  examAnswersTable,
+} from "@workspace/db";
+import { and, eq, sql, inArray } from "drizzle-orm";
+import { requireAuth, getUserId } from "../middlewares/auth";
+import {
+  serializeSession,
+  loadQuestionsWithOptions,
+  serializeQuestionsInOrder,
+  serializeQuestion,
+} from "../lib/serialize";
+
+const router: IRouter = Router();
+
+function sameSet(a: number[], b: number[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((x) => setB.has(x));
+}
+
+async function correctOptionMap(
+  questionIds: number[],
+): Promise<Map<number, number[]>> {
+  const map = new Map<number, number[]>();
+  if (questionIds.length === 0) return map;
+  const opts = await db
+    .select({
+      id: questionOptionsTable.id,
+      questionId: questionOptionsTable.questionId,
+      isCorrect: questionOptionsTable.isCorrect,
+    })
+    .from(questionOptionsTable)
+    .where(inArray(questionOptionsTable.questionId, questionIds));
+  for (const o of opts) {
+    if (o.isCorrect) {
+      const arr = map.get(o.questionId) ?? [];
+      arr.push(o.id);
+      map.set(o.questionId, arr);
+    }
+  }
+  return map;
+}
+
+router.get("/exam-sessions", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const conds = [eq(examSessionsTable.userId, userId)];
+  if (req.query.certificationId) {
+    conds.push(
+      eq(examSessionsTable.certificationId, Number(req.query.certificationId)),
+    );
+  }
+  if (req.query.status) {
+    conds.push(eq(examSessionsTable.status, String(req.query.status)));
+  }
+  const sessions = await db
+    .select()
+    .from(examSessionsTable)
+    .where(and(...conds))
+    .orderBy(sql`${examSessionsTable.startedAt} desc`);
+
+  const certs = await db.select().from(certificationsTable);
+  const certById = new Map(certs.map((c) => [c.id, c]));
+  res.json(
+    sessions
+      .filter((s) => certById.has(s.certificationId))
+      .map((s) => serializeSession(s, certById.get(s.certificationId)!)),
+  );
+});
+
+router.post("/exam-sessions", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const { certificationId, mode, topic, difficulty, questionCount } =
+    req.body ?? {};
+
+  if (!certificationId || !mode) {
+    res.status(400).json({ error: "certificationId and mode are required" });
+    return;
+  }
+
+  const [cert] = await db
+    .select()
+    .from(certificationsTable)
+    .where(eq(certificationsTable.id, Number(certificationId)))
+    .limit(1);
+  if (!cert) {
+    res.status(404).json({ error: "Certification not found" });
+    return;
+  }
+
+  const conds = [eq(questionsTable.certificationId, Number(certificationId))];
+  if (topic) conds.push(eq(questionsTable.topic, String(topic)));
+  if (difficulty) conds.push(eq(questionsTable.difficulty, String(difficulty)));
+
+  const count = questionCount ? Math.min(Number(questionCount), 50) : 10;
+  const picked = await db
+    .select({ id: questionsTable.id })
+    .from(questionsTable)
+    .where(and(...conds))
+    .orderBy(sql`random()`)
+    .limit(count);
+
+  if (picked.length === 0) {
+    res
+      .status(400)
+      .json({ error: "No questions available for this selection" });
+    return;
+  }
+
+  const questionIds = picked.map((p) => p.id);
+
+  const [session] = await db
+    .insert(examSessionsTable)
+    .values({
+      userId,
+      certificationId: Number(certificationId),
+      mode: String(mode),
+      topic: topic ? String(topic) : null,
+      difficulty: difficulty ? String(difficulty) : null,
+      status: "in_progress",
+      questionIds,
+      totalQuestions: questionIds.length,
+    })
+    .returning();
+
+  const map = await loadQuestionsWithOptions(questionIds);
+  res.status(201).json({
+    session: serializeSession(session, cert),
+    questions: serializeQuestionsInOrder(questionIds, map),
+  });
+});
+
+async function loadOwnedSession(userId: string, id: number) {
+  const [session] = await db
+    .select()
+    .from(examSessionsTable)
+    .where(and(eq(examSessionsTable.id, id), eq(examSessionsTable.userId, userId)))
+    .limit(1);
+  return session;
+}
+
+router.get("/exam-sessions/:id", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const id = Number(req.params.id);
+  const session = await loadOwnedSession(userId, id);
+  if (!session) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const [cert] = await db
+    .select()
+    .from(certificationsTable)
+    .where(eq(certificationsTable.id, session.certificationId))
+    .limit(1);
+  const map = await loadQuestionsWithOptions(session.questionIds);
+  res.json({
+    session: serializeSession(session, cert),
+    questions: serializeQuestionsInOrder(session.questionIds, map),
+  });
+});
+
+router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const id = Number(req.params.id);
+  const session = await loadOwnedSession(userId, id);
+  if (!session) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const questionId = Number(req.body?.questionId);
+  const selectedOptionIds: number[] = Array.isArray(req.body?.selectedOptionIds)
+    ? req.body.selectedOptionIds.map((n: unknown) => Number(n))
+    : [];
+  if (!Number.isInteger(questionId)) {
+    res.status(400).json({ error: "questionId is required" });
+    return;
+  }
+
+  const correctMap = await correctOptionMap([questionId]);
+  const correctOptionIds = correctMap.get(questionId) ?? [];
+  const isCorrect = sameSet(selectedOptionIds, correctOptionIds);
+
+  const existing = await db
+    .select({ id: examAnswersTable.id })
+    .from(examAnswersTable)
+    .where(
+      and(
+        eq(examAnswersTable.sessionId, id),
+        eq(examAnswersTable.questionId, questionId),
+      ),
+    )
+    .limit(1);
+
+  if (existing.length) {
+    await db
+      .update(examAnswersTable)
+      .set({ selectedOptionIds, isCorrect, answeredAt: new Date() })
+      .where(eq(examAnswersTable.id, existing[0].id));
+  } else {
+    await db.insert(examAnswersTable).values({
+      sessionId: id,
+      questionId,
+      selectedOptionIds,
+      isCorrect,
+    });
+  }
+
+  if (session.mode === "certification") {
+    res.json({ isCorrect, correctOptionIds: [], explanation: null });
+    return;
+  }
+
+  const [question] = await db
+    .select()
+    .from(questionsTable)
+    .where(eq(questionsTable.id, questionId))
+    .limit(1);
+
+  res.json({
+    isCorrect,
+    correctOptionIds,
+    explanation: question?.explanation ?? null,
+  });
+});
+
+async function buildSummary(
+  session: typeof examSessionsTable.$inferSelect,
+  cert: typeof certificationsTable.$inferSelect,
+) {
+  const questionIds = session.questionIds;
+  const qMap = await loadQuestionsWithOptions(questionIds);
+  const correctMap = await correctOptionMap(questionIds);
+
+  const answers = await db
+    .select()
+    .from(examAnswersTable)
+    .where(eq(examAnswersTable.sessionId, session.id));
+  const answerByQ = new Map(answers.map((a) => [a.questionId, a]));
+
+  const topicAgg = new Map<string, { total: number; correct: number }>();
+  const review = questionIds
+    .filter((qid) => qMap.has(qid))
+    .map((qid) => {
+      const entry = qMap.get(qid)!;
+      const answer = answerByQ.get(qid);
+      const correctOptionIds = correctMap.get(qid) ?? [];
+      const isCorrect = answer?.isCorrect ?? false;
+      const topic = entry.question.topic;
+      const agg = topicAgg.get(topic) ?? { total: 0, correct: 0 };
+      agg.total += 1;
+      if (isCorrect) agg.correct += 1;
+      topicAgg.set(topic, agg);
+      return {
+        question: serializeQuestion(entry.question, entry.options),
+        selectedOptionIds: answer?.selectedOptionIds ?? [],
+        correctOptionIds,
+        isCorrect,
+        explanation: entry.question.explanation ?? null,
+      };
+    });
+
+  const topicScores = [...topicAgg.entries()].map(([topic, v]) => ({
+    topic,
+    total: v.total,
+    correct: v.correct,
+  }));
+  const weakTopics = topicScores
+    .filter((t) => t.correct / t.total < 0.6)
+    .map((t) => t.topic);
+
+  return {
+    session: serializeSession(session, cert),
+    topicScores,
+    weakTopics,
+    review,
+  };
+}
+
+router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const id = Number(req.params.id);
+  const session = await loadOwnedSession(userId, id);
+  if (!session) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const [cert] = await db
+    .select()
+    .from(certificationsTable)
+    .where(eq(certificationsTable.id, session.certificationId))
+    .limit(1);
+
+  const answers = await db
+    .select()
+    .from(examAnswersTable)
+    .where(eq(examAnswersTable.sessionId, id));
+  const correctCount = answers.filter((a) => a.isCorrect).length;
+  const total = session.totalQuestions || session.questionIds.length;
+  const scorePercent = total ? Math.round((correctCount / total) * 100) : 0;
+
+  const summaryForWeak = await buildSummary(session, cert);
+
+  const timeSpentSeconds =
+    req.body?.timeSpentSeconds != null
+      ? Number(req.body.timeSpentSeconds)
+      : null;
+
+  const [updated] = await db
+    .update(examSessionsTable)
+    .set({
+      status: "completed",
+      correctCount,
+      scorePercent,
+      timeSpentSeconds,
+      weakTopics: summaryForWeak.weakTopics,
+      completedAt: new Date(),
+    })
+    .where(eq(examSessionsTable.id, id))
+    .returning();
+
+  res.json(await buildSummary(updated, cert));
+});
+
+router.get("/exam-sessions/:id/summary", requireAuth, async (req, res) => {
+  const userId = getUserId(res);
+  const id = Number(req.params.id);
+  const session = await loadOwnedSession(userId, id);
+  if (!session) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  const [cert] = await db
+    .select()
+    .from(certificationsTable)
+    .where(eq(certificationsTable.id, session.certificationId))
+    .limit(1);
+  res.json(await buildSummary(session, cert));
+});
+
+export default router;

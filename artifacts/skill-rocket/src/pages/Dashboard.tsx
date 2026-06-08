@@ -1,0 +1,278 @@
+import React from "react";
+import { Link } from "wouter";
+import { 
+  useGetDashboardSummary, 
+  useGetMe,
+  getGetDashboardSummaryQueryKey
+} from "@workspace/api-client-react";
+import { 
+  Rocket, 
+  Target, 
+  CheckCircle2, 
+  Clock, 
+  Activity, 
+  ArrowRight,
+  BookOpen,
+  Shield
+} from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+
+export default function Dashboard() {
+  const { data: user } = useGetMe();
+  const { data: summary, isLoading } = useGetDashboardSummary({
+    query: {
+      queryKey: getGetDashboardSummaryQueryKey()
+    }
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-8 max-w-7xl mx-auto space-y-8">
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-5 w-96" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-32 rounded-xl" />)}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-6">
+            <Skeleton className="h-64 rounded-xl" />
+          </div>
+          <div className="space-y-6">
+            <Skeleton className="h-64 rounded-xl" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!summary) return null;
+
+  return (
+    <div className="p-8 max-w-7xl mx-auto">
+      <div className="mb-10">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mb-2">
+          Welcome back, {user?.name?.split(' ')[0] || 'Commander'}
+        </h1>
+        <p className="text-slate-500">Here's your readiness status across all active missions.</p>
+      </div>
+
+      {/* Top Stats */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+        <Card className="shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
+                <Target className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Active Certs</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">{summary.certsStarted}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card className="shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600">
+                <Activity className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Avg Score</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">{Math.round(summary.averageScore)}%</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center text-green-600">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Sessions</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">{summary.sessionsCompleted}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center text-sky-600">
+                <BookOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Questions</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-slate-50">{summary.questionsAnswered}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {/* Main Column */}
+        <div className="lg:col-span-2 space-y-8">
+          
+          {/* Active Certifications */}
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">Active Certifications</h2>
+              <Link href="/certifications">
+                <Button variant="ghost" className="text-blue-600 hover:text-blue-700">
+                  Browse All <ArrowRight className="w-4 h-4 ml-1" />
+                </Button>
+              </Link>
+            </div>
+            
+            {summary.certProgress.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {summary.certProgress.map(cert => (
+                  <Card key={cert.certificationId} className="shadow-sm hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-3">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="text-xs font-semibold text-blue-600 mb-1">{cert.certificationCode}</p>
+                          <CardTitle className="text-lg line-clamp-1">{cert.certificationTitle}</CardTitle>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pb-3">
+                      <div className="space-y-4">
+                        <div>
+                          <div className="flex justify-between text-sm mb-1">
+                            <span className="text-slate-500">Readiness</span>
+                            <span className="font-medium">{cert.readiness || 0}%</span>
+                          </div>
+                          <Progress value={cert.readiness || 0} className="h-2" />
+                        </div>
+                        <div className="flex gap-4 text-sm text-slate-500">
+                          <div><span className="font-medium text-slate-700 dark:text-slate-300">{cert.attempts}</span> sessions</div>
+                          <div><span className="font-medium text-slate-700 dark:text-slate-300">{cert.bestScore || 0}%</span> best</div>
+                        </div>
+                      </div>
+                    </CardContent>
+                    <CardFooter className="pt-2 border-t bg-slate-50/50 dark:bg-slate-800/50">
+                      <Link href={`/certifications/${cert.certificationId}`} className="w-full">
+                        <Button variant="ghost" className="w-full justify-between font-medium">
+                          Resume Practice <Rocket className="w-4 h-4 ml-2" />
+                        </Button>
+                      </Link>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card className="bg-slate-50 border-dashed shadow-none">
+                <CardContent className="flex flex-col items-center justify-center p-12 text-center">
+                  <Rocket className="w-12 h-12 text-slate-300 mb-4" />
+                  <h3 className="text-lg font-medium text-slate-900 mb-2">No active missions</h3>
+                  <p className="text-slate-500 max-w-md mb-6">You haven't started practicing for any certifications yet. Browse the catalog to start your first mission.</p>
+                  <Link href="/certifications">
+                    <Button>Browse Catalog</Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Recent Sessions */}
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 mb-4">Recent Sessions</h2>
+            <Card className="shadow-sm overflow-hidden">
+              {summary.recentSessions.length > 0 ? (
+                <div className="divide-y divide-border">
+                  {summary.recentSessions.map(session => (
+                    <div key={session.id} className="p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                          session.mode === 'certification' ? 'bg-indigo-100 text-indigo-600' : 'bg-blue-100 text-blue-600'
+                        }`}>
+                          {session.mode === 'certification' ? <Shield className="w-5 h-5" /> : <Target className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <p className="font-medium text-slate-900 dark:text-slate-50 line-clamp-1">{session.certificationTitle}</p>
+                          <p className="text-xs text-slate-500 capitalize">{session.mode} • {new Date(session.startedAt).toLocaleDateString()}</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        {session.status === 'completed' ? (
+                          <>
+                            <p className={`font-bold ${session.passed ? 'text-green-600' : 'text-red-600'}`}>
+                              {session.scorePercent}%
+                            </p>
+                            <Link href={`/results/${session.id}`} className="text-xs text-blue-600 hover:underline">View Results</Link>
+                          </>
+                        ) : (
+                          <Link href={`/${session.mode === 'certification' ? 'exam' : 'practice'}/${session.id}`}>
+                            <Button size="sm" variant="outline">Resume</Button>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="p-8 text-center text-slate-500">No recent sessions found.</div>
+              )}
+            </Card>
+          </div>
+        </div>
+
+        {/* Sidebar Column */}
+        <div className="space-y-8">
+          {/* Weak Topics */}
+          <Card className="shadow-sm">
+            <CardHeader>
+              <CardTitle>Focus Areas</CardTitle>
+              <CardDescription>Topics needing improvement</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {summary.weakTopics && summary.weakTopics.length > 0 ? (
+                <ul className="space-y-3">
+                  {summary.weakTopics.map((topic, i) => (
+                    <li key={i} className="flex items-start gap-3">
+                      <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <Activity className="w-3 h-3" />
+                      </div>
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{topic}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="text-center py-6">
+                  <CheckCircle2 className="w-10 h-10 text-green-200 mx-auto mb-2" />
+                  <p className="text-sm text-slate-500">You're doing great! Keep practicing to identify weak spots.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Quick Actions */}
+          <Card className="shadow-sm bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-0">
+            <CardContent className="p-8 text-center">
+              <Rocket className="w-12 h-12 text-blue-200 mx-auto mb-4 opacity-80" />
+              <h3 className="text-xl font-bold mb-2">Ready for a challenge?</h3>
+              <p className="text-blue-100 text-sm mb-6">Take a timed mock exam to test your true readiness.</p>
+              <Link href="/certifications">
+                <Button className="w-full bg-white text-blue-600 hover:bg-slate-50 shadow-md">
+                  Find an Exam
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

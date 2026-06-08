@@ -3,13 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Skills Rocket API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: users
+    description: Current user
+  - name: certifications
+    description: Certification catalog
+  - name: questions
+    description: Question bank and AI generation
+  - name: exams
+    description: Exam and practice sessions
+  - name: content
+    description: Learning content and semantic search
+  - name: dashboard
+    description: Dashboards and analytics
 paths:
   /healthz:
     get:
@@ -24,6 +36,379 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Current authenticated user
+      responses:
+        "200":
+          description: The current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /certifications:
+    get:
+      operationId: listCertifications
+      tags: [certifications]
+      summary: List certifications
+      parameters:
+        - name: provider
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of certifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Certification"
+
+  /certifications/{id}:
+    get:
+      operationId: getCertification
+      tags: [certifications]
+      summary: Get certification detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Certification detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /questions:
+    get:
+      operationId: listQuestions
+      tags: [questions]
+      summary: List questions for a certification
+      parameters:
+        - name: certificationId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: topic
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: difficulty
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+
+  /certifications/{id}/generate-question:
+    post:
+      operationId: generateQuestion
+      tags: [questions]
+      summary: AI-generate a new practice question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateQuestionInput"
+      responses:
+        "201":
+          description: The generated question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "503":
+          description: AI not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /questions/{id}/explain:
+    post:
+      operationId: explainQuestion
+      tags: [questions]
+      summary: AI explanation for a question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExplainInput"
+      responses:
+        "200":
+          description: The explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Explanation"
+
+  /exam-sessions:
+    get:
+      operationId: listExamSessions
+      tags: [exams]
+      summary: List the current user's sessions
+      parameters:
+        - name: certificationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExamSession"
+    post:
+      operationId: createExamSession
+      tags: [exams]
+      summary: Start a practice or certification session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamSessionInput"
+      responses:
+        "201":
+          description: The created session with its questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSessionDetail"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /exam-sessions/{id}:
+    get:
+      operationId: getExamSession
+      tags: [exams]
+      summary: Get a session with its questions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /exam-sessions/{id}/answers:
+    post:
+      operationId: submitAnswer
+      tags: [exams]
+      summary: Submit an answer (instant feedback in practice mode)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnswerInput"
+      responses:
+        "200":
+          description: The graded answer result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnswerResult"
+
+  /exam-sessions/{id}/submit:
+    post:
+      operationId: submitExamSession
+      tags: [exams]
+      summary: Finalize and score a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitExamInput"
+      responses:
+        "200":
+          description: The session summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSummary"
+
+  /exam-sessions/{id}/summary:
+    get:
+      operationId: getExamSummary
+      tags: [exams]
+      summary: Get the scored summary for a session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The session summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSummary"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /learning-sources:
+    get:
+      operationId: listLearningSources
+      tags: [content]
+      summary: List learning content sources
+      responses:
+        "200":
+          description: List of learning sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LearningSource"
+
+  /content/search:
+    post:
+      operationId: searchContent
+      tags: [content]
+      summary: Semantic search over content chunks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContentSearchInput"
+      responses:
+        "200":
+          description: Matching content chunks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentChunk"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Current user's readiness summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/team:
+    get:
+      operationId: getTeamReadiness
+      tags: [dashboard]
+      summary: Team readiness overview (manager view)
+      responses:
+        "200":
+          description: Team readiness
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamReadiness"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +419,487 @@ components:
       required:
         - status
 
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    User:
+      type: object
+      required: [id, role]
+      properties:
+        id:
+          type: string
+        email:
+          type: ["string", "null"]
+        name:
+          type: ["string", "null"]
+        role:
+          type: string
+        avatarColor:
+          type: ["string", "null"]
+
+    Certification:
+      type: object
+      required:
+        - id
+        - slug
+        - provider
+        - code
+        - title
+        - description
+        - level
+        - topics
+        - examDurationMinutes
+        - passingScore
+        - questionCount
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        provider:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        examDurationMinutes:
+          type: integer
+        passingScore:
+          type: integer
+        accentColor:
+          type: ["string", "null"]
+        questionCount:
+          type: integer
+
+    CertificationDetail:
+      type: object
+      required:
+        - id
+        - slug
+        - provider
+        - code
+        - title
+        - description
+        - level
+        - topics
+        - examDurationMinutes
+        - passingScore
+        - questionCount
+        - topicBreakdown
+        - attempts
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        provider:
+          type: string
+        code:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        examDurationMinutes:
+          type: integer
+        passingScore:
+          type: integer
+        accentColor:
+          type: ["string", "null"]
+        questionCount:
+          type: integer
+        bestScore:
+          type: ["integer", "null"]
+        attempts:
+          type: integer
+        topicBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicCount"
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExamSession"
+
+    TopicCount:
+      type: object
+      required: [topic, count]
+      properties:
+        topic:
+          type: string
+        count:
+          type: integer
+
+    QuestionOption:
+      type: object
+      required: [id, label, orderIndex]
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        orderIndex:
+          type: integer
+
+    Question:
+      type: object
+      required: [id, certificationId, topic, difficulty, type, prompt, options]
+      properties:
+        id:
+          type: integer
+        certificationId:
+          type: integer
+        topic:
+          type: string
+        difficulty:
+          type: string
+        type:
+          type: string
+        prompt:
+          type: string
+        source:
+          type: ["string", "null"]
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionOption"
+
+    GenerateQuestionInput:
+      type: object
+      required: [topic, difficulty]
+      properties:
+        topic:
+          type: string
+        difficulty:
+          type: string
+        type:
+          type: string
+
+    ExplainInput:
+      type: object
+      properties:
+        selectedOptionIds:
+          type: array
+          items:
+            type: integer
+
+    Explanation:
+      type: object
+      required: [explanation]
+      properties:
+        explanation:
+          type: string
+
+    ExamSession:
+      type: object
+      required:
+        - id
+        - certificationId
+        - certificationTitle
+        - mode
+        - status
+        - totalQuestions
+        - startedAt
+      properties:
+        id:
+          type: integer
+        certificationId:
+          type: integer
+        certificationTitle:
+          type: string
+        certificationCode:
+          type: ["string", "null"]
+        mode:
+          type: string
+        topic:
+          type: ["string", "null"]
+        difficulty:
+          type: ["string", "null"]
+        status:
+          type: string
+        totalQuestions:
+          type: integer
+        correctCount:
+          type: ["integer", "null"]
+        scorePercent:
+          type: ["integer", "null"]
+        timeSpentSeconds:
+          type: ["integer", "null"]
+        passed:
+          type: ["boolean", "null"]
+        startedAt:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+
+    ExamSessionDetail:
+      type: object
+      required: [session, questions]
+      properties:
+        session:
+          $ref: "#/components/schemas/ExamSession"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+
+    ExamSessionInput:
+      type: object
+      required: [certificationId, mode]
+      properties:
+        certificationId:
+          type: integer
+        mode:
+          type: string
+        topic:
+          type: string
+        difficulty:
+          type: string
+        questionCount:
+          type: integer
+
+    AnswerInput:
+      type: object
+      required: [questionId, selectedOptionIds]
+      properties:
+        questionId:
+          type: integer
+        selectedOptionIds:
+          type: array
+          items:
+            type: integer
+
+    AnswerResult:
+      type: object
+      required: [isCorrect, correctOptionIds]
+      properties:
+        isCorrect:
+          type: boolean
+        correctOptionIds:
+          type: array
+          items:
+            type: integer
+        explanation:
+          type: ["string", "null"]
+
+    SubmitExamInput:
+      type: object
+      properties:
+        timeSpentSeconds:
+          type: integer
+
+    TopicScore:
+      type: object
+      required: [topic, total, correct]
+      properties:
+        topic:
+          type: string
+        total:
+          type: integer
+        correct:
+          type: integer
+
+    ReviewItem:
+      type: object
+      required: [question, selectedOptionIds, correctOptionIds, isCorrect]
+      properties:
+        question:
+          $ref: "#/components/schemas/Question"
+        selectedOptionIds:
+          type: array
+          items:
+            type: integer
+        correctOptionIds:
+          type: array
+          items:
+            type: integer
+        isCorrect:
+          type: boolean
+        explanation:
+          type: ["string", "null"]
+
+    ExamSummary:
+      type: object
+      required: [session, topicScores, review]
+      properties:
+        session:
+          $ref: "#/components/schemas/ExamSession"
+        topicScores:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicScore"
+        weakTopics:
+          type: array
+          items:
+            type: string
+        review:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewItem"
+
+    LearningSource:
+      type: object
+      required: [id, name, provider]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+        url:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        chunkCount:
+          type: ["integer", "null"]
+
+    ContentSearchInput:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+        certificationId:
+          type: integer
+        limit:
+          type: integer
+
+    ContentChunk:
+      type: object
+      required: [id, title, content, topic, sourceName]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content:
+          type: string
+        topic:
+          type: string
+        sourceName:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        similarity:
+          type: ["number", "null"]
+
+    CertProgress:
+      type: object
+      required: [certificationId, certificationTitle, attempts]
+      properties:
+        certificationId:
+          type: integer
+        certificationTitle:
+          type: string
+        certificationCode:
+          type: ["string", "null"]
+        provider:
+          type: ["string", "null"]
+        attempts:
+          type: integer
+        bestScore:
+          type: ["integer", "null"]
+        lastScore:
+          type: ["integer", "null"]
+        readiness:
+          type: integer
+
+    DashboardSummary:
+      type: object
+      required:
+        - certsStarted
+        - sessionsCompleted
+        - averageScore
+        - questionsAnswered
+        - certProgress
+        - recentSessions
+      properties:
+        certsStarted:
+          type: integer
+        sessionsCompleted:
+          type: integer
+        averageScore:
+          type: integer
+        questionsAnswered:
+          type: integer
+        certProgress:
+          type: array
+          items:
+            $ref: "#/components/schemas/CertProgress"
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExamSession"
+        weakTopics:
+          type: array
+          items:
+            type: string
+
+    TeamMember:
+      type: object
+      required: [id, name, role, averageReadiness, certScores]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: string
+        avatarColor:
+          type: ["string", "null"]
+        averageReadiness:
+          type: integer
+        sessionsCompleted:
+          type: integer
+        certScores:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamCertScore"
+
+    TeamCertScore:
+      type: object
+      required: [certificationId, certificationCode, score]
+      properties:
+        certificationId:
+          type: integer
+        certificationCode:
+          type: string
+        score:
+          type: integer
+
+    TeamReadiness:
+      type: object
+      required: [members, certifications]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
+        certifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certification"
+        averageReadiness:
+          type: integer

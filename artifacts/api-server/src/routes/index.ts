@@ -1,8 +1,20 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import meRouter from "./me";
+import certificationsRouter from "./certifications";
+import questionsRouter from "./questions";
+import examSessionsRouter from "./examSessions";
+import contentRouter from "./content";
+import dashboardRouter from "./dashboard";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(meRouter);
+router.use(certificationsRouter);
+router.use(questionsRouter);
+router.use(examSessionsRouter);
+router.use(contentRouter);
+router.use(dashboardRouter);
 
 export default router;
