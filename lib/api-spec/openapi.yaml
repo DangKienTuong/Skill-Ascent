@@ -790,6 +790,12 @@ paths:
       operationId: getLearningTeam
       tags: [learning]
       summary: Team readiness overview with per-certification breakdown (manager view)
+      parameters:
+        - name: certificationId
+          in: query
+          required: false
+          schema:
+            type: integer
       responses:
         "200":
           description: Team readiness
@@ -797,6 +803,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LearningTeamReadiness"
+
+  /learning/snapshots/run:
+    post:
+      operationId: runLearningSnapshots
+      tags: [learning]
+      summary: Record a daily readiness snapshot per active learner/cert (manager view)
+      responses:
+        "200":
+          description: Snapshot run summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SnapshotRunResult"
 
 components:
   schemas:
@@ -1675,10 +1694,28 @@ components:
         completedAt:
           type: ["string", "null"]
 
+    SnapshotRunResult:
+      type: object
+      required: [pairs, skipped]
+      properties:
+        pairs:
+          type: integer
+        skipped:
+          type: boolean
+
+    TimePerQuestionPoint:
+      type: object
+      required: [date, secondsPerQuestion]
+      properties:
+        date:
+          type: string
+        secondsPerQuestion:
+          type: integer
+
     LearningAnalytics:
       type: object
       required:
-        [certificationId, scoreOverTime, topicAccuracy, sessions, readinessTrajectory, totals]
+        [certificationId, scoreOverTime, timePerQuestionTrend, topicAccuracy, sessions, readinessTrajectory, totals]
       properties:
         certificationId:
           type: integer
@@ -1686,6 +1723,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ScorePoint"
+        timePerQuestionTrend:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimePerQuestionPoint"
         topicAccuracy:
           type: array
           items:
@@ -1700,13 +1741,20 @@ components:
             $ref: "#/components/schemas/ProgressSnapshot"
         totals:
           type: object
-          required: [attempts, averageScore, bestScore]
+          required:
+            [attempts, averageScore, bestScore, totalQuestionsAnswered, totalCorrect, totalIncorrect]
           properties:
             attempts:
               type: integer
             averageScore:
               type: integer
             bestScore:
+              type: integer
+            totalQuestionsAnswered:
+              type: integer
+            totalCorrect:
+              type: integer
+            totalIncorrect:
               type: integer
 
     LearningTeamCertReadiness:

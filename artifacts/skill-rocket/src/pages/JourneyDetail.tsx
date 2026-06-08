@@ -340,6 +340,24 @@ function AnalyticsTab({ certId }: { certId: number }) {
     }),
   }));
 
+  const timeData = analytics.timePerQuestionTrend.map((p) => ({
+    ...p,
+    label: new Date(p.date).toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    }),
+  }));
+
+  const timeConfig = {
+    secondsPerQuestion: { label: "Sec / question", color: "hsl(38, 92%, 50%)" },
+  } satisfies ChartConfig;
+
+  const { totalQuestionsAnswered, totalCorrect, totalIncorrect } =
+    analytics.totals;
+  const correctPct = totalQuestionsAnswered
+    ? Math.round((totalCorrect / totalQuestionsAnswered) * 100)
+    : 0;
+
   return (
     <div className="space-y-8">
       {/* Totals */}
@@ -380,6 +398,45 @@ function AnalyticsTab({ certId }: { certId: number }) {
           </CardContent>
         </Card>
       </div>
+
+      {/* Question volume + correct/incorrect breakdown */}
+      <Card className="shadow-sm">
+        <CardHeader>
+          <CardTitle className="text-base">Question Breakdown</CardTitle>
+          <CardDescription>
+            {totalQuestionsAnswered} questions answered across all sessions
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-3 gap-4 text-center">
+            <div>
+              <p className="text-2xl font-bold text-slate-900">
+                {totalQuestionsAnswered}
+              </p>
+              <p className="text-xs text-slate-500">Answered</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-green-600">{totalCorrect}</p>
+              <p className="text-xs text-slate-500">Correct</p>
+            </div>
+            <div>
+              <p className="text-2xl font-bold text-red-600">
+                {totalIncorrect}
+              </p>
+              <p className="text-xs text-slate-500">Incorrect</p>
+            </div>
+          </div>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-red-100">
+            <div
+              className="h-full rounded-full bg-green-500"
+              style={{ width: `${correctPct}%` }}
+            />
+          </div>
+          <p className="text-xs text-slate-500 text-center">
+            {correctPct}% correct overall
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Score over time */}
@@ -462,6 +519,44 @@ function AnalyticsTab({ certId }: { certId: number }) {
             ) : (
               <p className="text-sm text-slate-500 py-12 text-center">
                 Readiness snapshots appear after you complete sessions.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Time per question */}
+        <Card className="shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-base">Time Per Question</CardTitle>
+            <CardDescription>
+              Average seconds spent on each question per session
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {timeData.length > 0 ? (
+              <ChartContainer config={timeConfig} className="h-64 w-full">
+                <LineChart data={timeData} margin={{ left: -10, right: 10 }}>
+                  <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={12}
+                  />
+                  <YAxis tickLine={false} axisLine={false} fontSize={12} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Line
+                    type="monotone"
+                    dataKey="secondsPerQuestion"
+                    stroke="var(--color-secondsPerQuestion)"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ChartContainer>
+            ) : (
+              <p className="text-sm text-slate-500 py-12 text-center">
+                Timing data appears after you complete timed sessions.
               </p>
             )}
           </CardContent>

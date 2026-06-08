@@ -557,6 +557,16 @@ router.get(
       mode: s.mode,
     }));
 
+    // Average seconds spent per question, per session, over time.
+    const timePerQuestionTrend = sessions
+      .filter((s) => s.totalQuestions > 0 && s.timeSpentSeconds != null)
+      .map((s) => ({
+        date: (s.completedAt ?? s.startedAt).toISOString(),
+        secondsPerQuestion: Math.round(
+          (s.timeSpentSeconds ?? 0) / s.totalQuestions,
+        ),
+      }));
+
     const topics = await getTopicAccuracy(userId, certificationId);
     const topicAccuracy = topics.map((t) => ({
       topic: t.topic,
@@ -591,17 +601,29 @@ router.get(
     const scores = sessions
       .map((s) => s.scorePercent)
       .filter((n): n is number => n != null);
+    const totalQuestionsAnswered = sessions.reduce(
+      (a, s) => a + (s.totalQuestions ?? 0),
+      0,
+    );
+    const totalCorrect = sessions.reduce(
+      (a, s) => a + (s.correctCount ?? 0),
+      0,
+    );
     const totals = {
       attempts: sessions.length,
       averageScore: scores.length
         ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
         : 0,
       bestScore: scores.length ? Math.max(...scores) : 0,
+      totalQuestionsAnswered,
+      totalCorrect,
+      totalIncorrect: totalQuestionsAnswered - totalCorrect,
     };
 
     res.json({
       certificationId,
       scoreOverTime,
+      timePerQuestionTrend,
       topicAccuracy,
       sessions: comparison,
       readinessTrajectory: trajectory.map(serializeSnapshot),
@@ -660,15 +682,32 @@ router.get(
   "/learning/team",
   requireAuth,
   requireManager,
-  async (_req, res) => {
-    const certs = await db.select().from(certificationsTable);
+  async (req, res) => {
+    // Optional certification filter narrows the matrix to a single cert.
+    let filterCertId: number | null = null;
+    if (req.query.certificationId != null) {
+      const parsed = Number(req.query.certificationId);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        res.status(400).json({ error: "Invalid certificationId" });
+        return;
+      }
+      filterCertId = parsed;
+    }
+
+    const allCerts = await db.select().from(certificationsTable);
+    const certs =
+      filterCertId != null
+        ? allCerts.filter((c) => c.id === filterCertId)
+        : allCerts;
     const certById = new Map(certs.map((c) => [c.id, c]));
 
     const users = await db.select().from(usersTable);
-    const sessions = await db
-      .select()
-      .from(examSessionsTable)
-      .where(eq(examSessionsTable.status, "completed"));
+    const sessions = (
+      await db
+        .select()
+        .from(examSessionsTable)
+        .where(eq(examSessionsTable.status, "completed"))
+    ).filter((s) => filterCertId == null || s.certificationId === filterCertId);
 
     // Per-topic accuracy for every (user, cert) in one query.
     const topicRows = await db
@@ -796,6 +835,54 @@ router.get(
   },
 );
 
+// Daily progress-snapshot job. Records one readiness snapshot per active
+// (learner, certification) pair — idempotent within a calendar day so it can
+// be triggered repeatedly (cron, scheduler, manual run) without duplicates.
+let dailySnapshotRunning = false;
+
+export async function runDailySnapshots(): Promise<{
+  pairs: number;
+  skipped: boolean;
+}> {
+  // In-process lock: prevent overlapping runs (manual POST + scheduled tick)
+  // from doing redundant work in the same process. DB-level idempotency is
+  // guaranteed independently by the unique (user, cert, day) index.
+  if (dailySnapshotRunning) {
+    return { pairs: 0, skipped: true };
+  }
+  dailySnapshotRunning = true;
+  try {
+    // Distinct (user, cert) pairs that have at least one completed session.
+    const pairs = await db
+      .selectDistinct({
+        userId: examSessionsTable.userId,
+        certificationId: examSessionsTable.certificationId,
+      })
+      .from(examSessionsTable)
+      .where(eq(examSessionsTable.status, "completed"));
+
+    for (const p of pairs) {
+      // recordProgressSnapshot upserts the (user, cert, today) row, so this is
+      // idempotent within a calendar day even across concurrent triggers.
+      await recordProgressSnapshot(p.userId, p.certificationId);
+    }
+
+    return { pairs: pairs.length, skipped: false };
+  } finally {
+    dailySnapshotRunning = false;
+  }
+}
+
+router.post(
+  "/learning/snapshots/run",
+  requireAuth,
+  requireManager,
+  async (_req, res) => {
+    const result = await runDailySnapshots();
+    res.json(result);
+  },
+);
+
 // CSV export of team readiness (manager view). Raw endpoint, not part of the
 // generated client; the frontend triggers a download with a direct link.
 router.get(
@@ -876,13 +963,33 @@ export async function recordProgressSnapshot(
 ): Promise<void> {
   try {
     const result = await getReadiness(userId, certificationId);
-    await db.insert(progressSnapshotsTable).values({
-      userId,
-      certificationId,
-      readinessScore: result.readiness,
-      weakTopics: result.weakTopics,
-      strongTopics: result.strongTopics,
-    });
+    const today = new Date().toISOString().slice(0, 10);
+    // One snapshot per (user, cert, calendar day). Refresh the existing row so
+    // the latest readiness is captured, regardless of how many sessions are
+    // completed in a day or whether the daily job and submit hook overlap.
+    await db
+      .insert(progressSnapshotsTable)
+      .values({
+        userId,
+        certificationId,
+        readinessScore: result.readiness,
+        weakTopics: result.weakTopics,
+        strongTopics: result.strongTopics,
+        snapshotDate: today,
+      })
+      .onConflictDoUpdate({
+        target: [
+          progressSnapshotsTable.userId,
+          progressSnapshotsTable.certificationId,
+          progressSnapshotsTable.snapshotDate,
+        ],
+        set: {
+          readinessScore: result.readiness,
+          weakTopics: result.weakTopics,
+          strongTopics: result.strongTopics,
+          createdAt: new Date(),
+        },
+      });
   } catch (err) {
     logger.error({ err }, "recordProgressSnapshot failed");
   }

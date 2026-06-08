@@ -471,15 +471,29 @@ export interface SessionComparison {
   completedAt: string | null;
 }
 
+export interface SnapshotRunResult {
+  pairs: number;
+  skipped: boolean;
+}
+
+export interface TimePerQuestionPoint {
+  date: string;
+  secondsPerQuestion: number;
+}
+
 export type LearningAnalyticsTotals = {
   attempts: number;
   averageScore: number;
   bestScore: number;
+  totalQuestionsAnswered: number;
+  totalCorrect: number;
+  totalIncorrect: number;
 };
 
 export interface LearningAnalytics {
   certificationId: number;
   scoreOverTime: ScorePoint[];
+  timePerQuestionTrend: TimePerQuestionPoint[];
   topicAccuracy: TopicAccuracy[];
   sessions: SessionComparison[];
   readinessTrajectory: ProgressSnapshot[];
@@ -535,5 +549,9 @@ status?: string;
 export type GetTopicSummaryParams = {
 certificationId: number;
 topic: string;
+};
+
+export type GetLearningTeamParams = {
+certificationId?: number;
 };
 

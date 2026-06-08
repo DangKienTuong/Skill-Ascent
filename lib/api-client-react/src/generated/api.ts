@@ -38,6 +38,7 @@ import type {
   ExplainInput,
   Explanation,
   GenerateQuestionInput,
+  GetLearningTeamParams,
   GetTopicSummaryParams,
   HealthStatus,
   LearningAnalytics,
@@ -54,6 +55,7 @@ import type {
   ProgressSnapshot,
   Question,
   Recommendation,
+  SnapshotRunResult,
   SubmitExamInput,
   TeamReadiness,
   TopicSummary,
@@ -2645,20 +2647,27 @@ export function useListLearningInsights<TData = Awaited<ReturnType<typeof listLe
 
 
 
-export const getGetLearningTeamUrl = () => {
+export const getGetLearningTeamUrl = (params?: GetLearningTeamParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/learning/team`
+  return stringifiedParams.length > 0 ? `/api/learning/team?${stringifiedParams}` : `/api/learning/team`
 }
 
 /**
  * @summary Team readiness overview with per-certification breakdown (manager view)
  */
-export const getLearningTeam = async ( options?: RequestInit): Promise<LearningTeamReadiness> => {
+export const getLearningTeam = async (params?: GetLearningTeamParams, options?: RequestInit): Promise<LearningTeamReadiness> => {
 
-  return customFetch<LearningTeamReadiness>(getGetLearningTeamUrl(),
+  return customFetch<LearningTeamReadiness>(getGetLearningTeamUrl(params),
   {
     ...options,
     method: 'GET'
@@ -2671,23 +2680,23 @@ export const getLearningTeam = async ( options?: RequestInit): Promise<LearningT
 
 
 
-export const getGetLearningTeamQueryKey = () => {
+export const getGetLearningTeamQueryKey = (params?: GetLearningTeamParams,) => {
     return [
-    `/api/learning/team`
+    `/api/learning/team`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetLearningTeamQueryOptions = <TData = Awaited<ReturnType<typeof getLearningTeam>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetLearningTeamQueryOptions = <TData = Awaited<ReturnType<typeof getLearningTeam>>, TError = ErrorType<unknown>>(params?: GetLearningTeamParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetLearningTeamQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningTeamQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningTeam>>> = ({ signal }) => getLearningTeam({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningTeam>>> = ({ signal }) => getLearningTeam(params, { signal, ...requestOptions });
 
 
 
@@ -2705,11 +2714,11 @@ export type GetLearningTeamQueryError = ErrorType<unknown>
  */
 
 export function useGetLearningTeam<TData = Awaited<ReturnType<typeof getLearningTeam>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: GetLearningTeamParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetLearningTeamQueryOptions(options)
+  const queryOptions = getGetLearningTeamQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -2721,4 +2730,74 @@ export function useGetLearningTeam<TData = Awaited<ReturnType<typeof getLearning
 
 
 
+
+export const getRunLearningSnapshotsUrl = () => {
+
+
+
+
+  return `/api/learning/snapshots/run`
+}
+
+/**
+ * @summary Record a daily readiness snapshot per active learner/cert (manager view)
+ */
+export const runLearningSnapshots = async ( options?: RequestInit): Promise<SnapshotRunResult> => {
+
+  return customFetch<SnapshotRunResult>(getRunLearningSnapshotsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRunLearningSnapshotsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runLearningSnapshots>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runLearningSnapshots>>, TError,void, TContext> => {
+
+const mutationKey = ['runLearningSnapshots'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runLearningSnapshots>>, void> = () => {
+
+
+          return  runLearningSnapshots(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunLearningSnapshotsMutationResult = NonNullable<Awaited<ReturnType<typeof runLearningSnapshots>>>
+
+    export type RunLearningSnapshotsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record a daily readiness snapshot per active learner/cert (manager view)
+ */
+export const useRunLearningSnapshots = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runLearningSnapshots>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runLearningSnapshots>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRunLearningSnapshotsMutationOptions(options));
+    }
 

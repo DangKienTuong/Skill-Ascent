@@ -2,8 +2,17 @@ import React, { useMemo, useState } from "react";
 import {
   useGetLearningTeam,
   getGetLearningTeamQueryKey,
+  useListCertifications,
+  getListCertificationsQueryKey,
 } from "@workspace/api-client-react";
 import { Users, TrendingUp, Award, Search, Download } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Card,
   CardContent,
@@ -28,8 +37,14 @@ const CSV_EXPORT_URL = `${import.meta.env.BASE_URL}api/learning/team/export.csv`
 );
 
 export default function Team() {
-  const { data: teamData, isLoading } = useGetLearningTeam({
-    query: { queryKey: getGetLearningTeamQueryKey() },
+  const [certFilter, setCertFilter] = useState<string>("all");
+  const params =
+    certFilter === "all" ? undefined : { certificationId: Number(certFilter) };
+  const { data: teamData, isLoading } = useGetLearningTeam(params, {
+    query: { queryKey: getGetLearningTeamQueryKey(params) },
+  });
+  const { data: allCerts } = useListCertifications(undefined, {
+    query: { queryKey: getListCertificationsQueryKey() },
   });
   const [search, setSearch] = useState("");
 
@@ -72,11 +87,26 @@ export default function Team() {
             coaching is needed.
           </p>
         </div>
-        <a href={CSV_EXPORT_URL} download>
-          <Button variant="outline">
-            <Download className="w-4 h-4 mr-2" /> Export CSV
-          </Button>
-        </a>
+        <div className="flex items-center gap-3">
+          <Select value={certFilter} onValueChange={setCertFilter}>
+            <SelectTrigger className="w-56">
+              <SelectValue placeholder="All certifications" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All certifications</SelectItem>
+              {(allCerts ?? []).map((cert) => (
+                <SelectItem key={cert.id} value={String(cert.id)}>
+                  {cert.code}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <a href={CSV_EXPORT_URL} download>
+            <Button variant="outline">
+              <Download className="w-4 h-4 mr-2" /> Export CSV
+            </Button>
+          </a>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">

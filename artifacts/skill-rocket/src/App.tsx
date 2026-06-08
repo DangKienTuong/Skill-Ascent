@@ -1,12 +1,14 @@
-import { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { ClerkProvider, SignIn, SignUp, UserProfile, Show, useClerk } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Switch, Route, useLocation, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { useGetMe } from "@workspace/api-client-react";
 
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Skeleton } from "@/components/ui/skeleton";
 
 import LandingPage from "@/pages/LandingPage";
 import Dashboard from "@/pages/Dashboard";
@@ -124,6 +126,43 @@ function ProtectedRoute({ component: Component, ...rest }: any) {
   );
 }
 
+function ManagerGate({ children }: { children: React.ReactNode }) {
+  const { data: dbUser, isLoading } = useGetMe();
+  if (isLoading) {
+    return (
+      <div className="p-8 max-w-7xl mx-auto">
+        <Skeleton className="h-10 w-64 mb-8" />
+        <Skeleton className="h-96 rounded-xl" />
+      </div>
+    );
+  }
+  if (dbUser?.role !== "manager") {
+    return <Redirect to="/dashboard" />;
+  }
+  return <>{children}</>;
+}
+
+function ManagerRoute({ component: Component, ...rest }: any) {
+  return (
+    <Route {...rest}>
+      {(params) => (
+        <>
+          <Show when="signed-in">
+            <AppShell>
+              <ManagerGate>
+                <Component params={params} />
+              </ManagerGate>
+            </AppShell>
+          </Show>
+          <Show when="signed-out">
+            <Redirect to="/" />
+          </Show>
+        </>
+      )}
+    </Route>
+  );
+}
+
 function SignInPage() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-slate-50 px-4">
@@ -215,7 +254,7 @@ function ClerkProviderWithRoutes() {
             <ProtectedRoute path="/exam/:sessionId" component={ExamSession} />
             <ProtectedRoute path="/results/:sessionId" component={Results} />
             <ProtectedRoute path="/library" component={Library} />
-            <ProtectedRoute path="/team" component={Team} />
+            <ManagerRoute path="/team" component={Team} />
             <ProtectedRoute path="/profile/:rest*?" component={ProfilePage} />
 
             <Route component={NotFound} />

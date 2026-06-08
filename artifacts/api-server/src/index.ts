@@ -1,5 +1,8 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { runDailySnapshots } from "./routes/learning";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +25,14 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Run the daily progress-snapshot job on boot and once per day thereafter.
+  // The job is idempotent within a calendar day, so repeated runs are safe.
+  const runSnapshots = () => {
+    runDailySnapshots()
+      .then((result) => logger.info(result, "Daily snapshot job completed"))
+      .catch((err) => logger.error({ err }, "Daily snapshot job failed"));
+  };
+  runSnapshots();
+  setInterval(runSnapshots, DAY_MS);
 });

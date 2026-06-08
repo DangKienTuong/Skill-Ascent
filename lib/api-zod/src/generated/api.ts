@@ -881,6 +881,10 @@ export const GetLearningAnalyticsResponse = zod.object({
   "scorePercent": zod.number(),
   "mode": zod.string()
 })),
+  "timePerQuestionTrend": zod.array(zod.object({
+  "date": zod.string(),
+  "secondsPerQuestion": zod.number()
+})),
   "topicAccuracy": zod.array(zod.object({
   "topic": zod.string(),
   "total": zod.number(),
@@ -906,7 +910,10 @@ export const GetLearningAnalyticsResponse = zod.object({
   "totals": zod.object({
   "attempts": zod.number(),
   "averageScore": zod.number(),
-  "bestScore": zod.number()
+  "bestScore": zod.number(),
+  "totalQuestionsAnswered": zod.number(),
+  "totalCorrect": zod.number(),
+  "totalIncorrect": zod.number()
 })
 })
 
@@ -949,6 +956,10 @@ export const ListLearningInsightsResponse = zod.array(ListLearningInsightsRespon
 /**
  * @summary Team readiness overview with per-certification breakdown (manager view)
  */
+export const GetLearningTeamQueryParams = zod.object({
+  "certificationId": zod.coerce.number().optional()
+})
+
 export const GetLearningTeamResponse = zod.object({
   "members": zod.array(zod.object({
   "id": zod.string(),
@@ -982,6 +993,15 @@ export const GetLearningTeamResponse = zod.object({
   "averageReadiness": zod.number(),
   "readyCount": zod.number(),
   "totalTracked": zod.number()
+})
+
+
+/**
+ * @summary Record a daily readiness snapshot per active learner/cert (manager view)
+ */
+export const RunLearningSnapshotsResponse = zod.object({
+  "pairs": zod.number(),
+  "skipped": zod.boolean()
 })
 
 

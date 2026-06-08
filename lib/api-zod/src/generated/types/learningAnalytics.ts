@@ -9,11 +9,13 @@ import type { LearningAnalyticsTotals } from './learningAnalyticsTotals';
 import type { ProgressSnapshot } from './progressSnapshot';
 import type { ScorePoint } from './scorePoint';
 import type { SessionComparison } from './sessionComparison';
+import type { TimePerQuestionPoint } from './timePerQuestionPoint';
 import type { TopicAccuracy } from './topicAccuracy';
 
 export interface LearningAnalytics {
   certificationId: number;
   scoreOverTime: ScorePoint[];
+  timePerQuestionTrend: TimePerQuestionPoint[];
   topicAccuracy: TopicAccuracy[];
   sessions: SessionComparison[];
   readinessTrajectory: ProgressSnapshot[];

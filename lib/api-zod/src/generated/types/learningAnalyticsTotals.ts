@@ -10,4 +10,7 @@ export type LearningAnalyticsTotals = {
   attempts: number;
   averageScore: number;
   bestScore: number;
+  totalQuestionsAnswered: number;
+  totalCorrect: number;
+  totalIncorrect: number;
 };
