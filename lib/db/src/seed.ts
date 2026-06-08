@@ -11,6 +11,10 @@ import {
   aiMessagesTable,
   recommendationsTable,
   aiTopicSummariesTable,
+  learningPlansTable,
+  learningPlanItemsTable,
+  progressSnapshotsTable,
+  learningInsightsTable,
 } from "./schema";
 
 type Difficulty = "Easy" | "Medium" | "Hard";
@@ -340,6 +344,12 @@ async function main() {
   await db.delete(recommendationsTable);
   await db.delete(aiMessagesTable);
   await db.delete(aiConversationsTable);
+  // Learning Journey tables reference certifications (and users); clear them
+  // before the certifications they depend on. Plan items reference plans.
+  await db.delete(learningPlanItemsTable);
+  await db.delete(learningPlansTable);
+  await db.delete(progressSnapshotsTable);
+  await db.delete(learningInsightsTable);
   await db.delete(examAnswersTable);
   await db.delete(examSessionsTable);
   await db.delete(contentChunksTable);

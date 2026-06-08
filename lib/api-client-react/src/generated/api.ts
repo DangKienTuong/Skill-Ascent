@@ -40,16 +40,25 @@ import type {
   GenerateQuestionInput,
   GetTopicSummaryParams,
   HealthStatus,
+  LearningAnalytics,
+  LearningInsight,
+  LearningOverview,
+  LearningPlanDetail,
+  LearningPlanItem,
   LearningSource,
+  LearningTeamReadiness,
   ListCertificationsParams,
   ListExamSessionsParams,
   ListQuestionsParams,
   NextQuestionResult,
+  ProgressSnapshot,
   Question,
   Recommendation,
   SubmitExamInput,
   TeamReadiness,
   TopicSummary,
+  UpdateLearningPlanInput,
+  UpsertLearningPlanInput,
   User,
   WeaknessReport
 } from './api.schemas';
@@ -2026,6 +2035,681 @@ export function useGetTopicSummary<TData = Awaited<ReturnType<typeof getTopicSum
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetTopicSummaryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLearningOverviewUrl = () => {
+
+
+
+
+  return `/api/learning/overview`
+}
+
+/**
+ * @summary Learner's journey overview (plans, readiness, insights, next action)
+ */
+export const getLearningOverview = async ( options?: RequestInit): Promise<LearningOverview> => {
+
+  return customFetch<LearningOverview>(getGetLearningOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningOverviewQueryKey = () => {
+    return [
+    `/api/learning/overview`
+    ] as const;
+    }
+
+
+export const getGetLearningOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getLearningOverview>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningOverview>>> = ({ signal }) => getLearningOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLearningOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningOverview>>>
+export type GetLearningOverviewQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Learner's journey overview (plans, readiness, insights, next action)
+ */
+
+export function useGetLearningOverview<TData = Awaited<ReturnType<typeof getLearningOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLearningOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLearningPlanUrl = (certificationId: number,) => {
+
+
+
+
+  return `/api/learning/plans/${certificationId}`
+}
+
+/**
+ * @summary Roadmap and readiness detail for one certification
+ */
+export const getLearningPlan = async (certificationId: number, options?: RequestInit): Promise<LearningPlanDetail> => {
+
+  return customFetch<LearningPlanDetail>(getGetLearningPlanUrl(certificationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningPlanQueryKey = (certificationId: number,) => {
+    return [
+    `/api/learning/plans/${certificationId}`
+    ] as const;
+    }
+
+
+export const getGetLearningPlanQueryOptions = <TData = Awaited<ReturnType<typeof getLearningPlan>>, TError = ErrorType<Error>>(certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningPlanQueryKey(certificationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningPlan>>> = ({ signal }) => getLearningPlan(certificationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(certificationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLearningPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningPlan>>>
+export type GetLearningPlanQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Roadmap and readiness detail for one certification
+ */
+
+export function useGetLearningPlan<TData = Awaited<ReturnType<typeof getLearningPlan>>, TError = ErrorType<Error>>(
+ certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLearningPlanQueryOptions(certificationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateLearningPlanUrl = (certificationId: number,) => {
+
+
+
+
+  return `/api/learning/plans/${certificationId}`
+}
+
+/**
+ * @summary Update a plan's target exam date or status
+ */
+export const updateLearningPlan = async (certificationId: number,
+    updateLearningPlanInput: UpdateLearningPlanInput, options?: RequestInit): Promise<LearningPlanDetail> => {
+
+  return customFetch<LearningPlanDetail>(getUpdateLearningPlanUrl(certificationId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      updateLearningPlanInput,)
+  }
+);}
+
+
+
+
+export const getUpdateLearningPlanMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLearningPlan>>, TError,{certificationId: number;data: BodyType<UpdateLearningPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLearningPlan>>, TError,{certificationId: number;data: BodyType<UpdateLearningPlanInput>}, TContext> => {
+
+const mutationKey = ['updateLearningPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLearningPlan>>, {certificationId: number;data: BodyType<UpdateLearningPlanInput>}> = (props) => {
+          const {certificationId,data} = props ?? {};
+
+          return  updateLearningPlan(certificationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLearningPlanMutationResult = NonNullable<Awaited<ReturnType<typeof updateLearningPlan>>>
+    export type UpdateLearningPlanMutationBody = BodyType<UpdateLearningPlanInput>
+    export type UpdateLearningPlanMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update a plan's target exam date or status
+ */
+export const useUpdateLearningPlan = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLearningPlan>>, TError,{certificationId: number;data: BodyType<UpdateLearningPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLearningPlan>>,
+        TError,
+        {certificationId: number;data: BodyType<UpdateLearningPlanInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateLearningPlanMutationOptions(options));
+    }
+
+export const getUpsertLearningPlanUrl = () => {
+
+
+
+
+  return `/api/learning/plans`
+}
+
+/**
+ * @summary Create or update a learning plan and auto-generate roadmap items
+ */
+export const upsertLearningPlan = async (upsertLearningPlanInput: UpsertLearningPlanInput, options?: RequestInit): Promise<LearningPlanDetail> => {
+
+  return customFetch<LearningPlanDetail>(getUpsertLearningPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      upsertLearningPlanInput,)
+  }
+);}
+
+
+
+
+export const getUpsertLearningPlanMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertLearningPlan>>, TError,{data: BodyType<UpsertLearningPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertLearningPlan>>, TError,{data: BodyType<UpsertLearningPlanInput>}, TContext> => {
+
+const mutationKey = ['upsertLearningPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertLearningPlan>>, {data: BodyType<UpsertLearningPlanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  upsertLearningPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertLearningPlanMutationResult = NonNullable<Awaited<ReturnType<typeof upsertLearningPlan>>>
+    export type UpsertLearningPlanMutationBody = BodyType<UpsertLearningPlanInput>
+    export type UpsertLearningPlanMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create or update a learning plan and auto-generate roadmap items
+ */
+export const useUpsertLearningPlan = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertLearningPlan>>, TError,{data: BodyType<UpsertLearningPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertLearningPlan>>,
+        TError,
+        {data: BodyType<UpsertLearningPlanInput>},
+        TContext
+      > => {
+      return useMutation(getUpsertLearningPlanMutationOptions(options));
+    }
+
+export const getToggleLearningPlanItemUrl = (id: number,) => {
+
+
+
+
+  return `/api/learning/plan-items/${id}/toggle`
+}
+
+/**
+ * @summary Toggle a roadmap item's completion state
+ */
+export const toggleLearningPlanItem = async (id: number, options?: RequestInit): Promise<LearningPlanItem> => {
+
+  return customFetch<LearningPlanItem>(getToggleLearningPlanItemUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getToggleLearningPlanItemMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleLearningPlanItem>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof toggleLearningPlanItem>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['toggleLearningPlanItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof toggleLearningPlanItem>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  toggleLearningPlanItem(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ToggleLearningPlanItemMutationResult = NonNullable<Awaited<ReturnType<typeof toggleLearningPlanItem>>>
+
+    export type ToggleLearningPlanItemMutationError = ErrorType<Error>
+
+    /**
+ * @summary Toggle a roadmap item's completion state
+ */
+export const useToggleLearningPlanItem = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof toggleLearningPlanItem>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof toggleLearningPlanItem>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getToggleLearningPlanItemMutationOptions(options));
+    }
+
+export const getGetLearningAnalyticsUrl = (certificationId: number,) => {
+
+
+
+
+  return `/api/learning/analytics/${certificationId}`
+}
+
+/**
+ * @summary Practice history and analytics for one certification
+ */
+export const getLearningAnalytics = async (certificationId: number, options?: RequestInit): Promise<LearningAnalytics> => {
+
+  return customFetch<LearningAnalytics>(getGetLearningAnalyticsUrl(certificationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningAnalyticsQueryKey = (certificationId: number,) => {
+    return [
+    `/api/learning/analytics/${certificationId}`
+    ] as const;
+    }
+
+
+export const getGetLearningAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getLearningAnalytics>>, TError = ErrorType<unknown>>(certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningAnalyticsQueryKey(certificationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningAnalytics>>> = ({ signal }) => getLearningAnalytics(certificationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(certificationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningAnalytics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLearningAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningAnalytics>>>
+export type GetLearningAnalyticsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Practice history and analytics for one certification
+ */
+
+export function useGetLearningAnalytics<TData = Awaited<ReturnType<typeof getLearningAnalytics>>, TError = ErrorType<unknown>>(
+ certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningAnalytics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLearningAnalyticsQueryOptions(certificationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLearningProgressUrl = (certificationId: number,) => {
+
+
+
+
+  return `/api/learning/progress/${certificationId}`
+}
+
+/**
+ * @summary Readiness trajectory snapshots for one certification
+ */
+export const getLearningProgress = async (certificationId: number, options?: RequestInit): Promise<ProgressSnapshot[]> => {
+
+  return customFetch<ProgressSnapshot[]>(getGetLearningProgressUrl(certificationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningProgressQueryKey = (certificationId: number,) => {
+    return [
+    `/api/learning/progress/${certificationId}`
+    ] as const;
+    }
+
+
+export const getGetLearningProgressQueryOptions = <TData = Awaited<ReturnType<typeof getLearningProgress>>, TError = ErrorType<unknown>>(certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningProgressQueryKey(certificationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningProgress>>> = ({ signal }) => getLearningProgress(certificationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(certificationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningProgress>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLearningProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningProgress>>>
+export type GetLearningProgressQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Readiness trajectory snapshots for one certification
+ */
+
+export function useGetLearningProgress<TData = Awaited<ReturnType<typeof getLearningProgress>>, TError = ErrorType<unknown>>(
+ certificationId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningProgress>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLearningProgressQueryOptions(certificationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListLearningInsightsUrl = () => {
+
+
+
+
+  return `/api/learning/insights`
+}
+
+/**
+ * @summary Active weekly AI insights for the current learner
+ */
+export const listLearningInsights = async ( options?: RequestInit): Promise<LearningInsight[]> => {
+
+  return customFetch<LearningInsight[]>(getListLearningInsightsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLearningInsightsQueryKey = () => {
+    return [
+    `/api/learning/insights`
+    ] as const;
+    }
+
+
+export const getListLearningInsightsQueryOptions = <TData = Awaited<ReturnType<typeof listLearningInsights>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLearningInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLearningInsightsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLearningInsights>>> = ({ signal }) => listLearningInsights({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLearningInsights>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLearningInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof listLearningInsights>>>
+export type ListLearningInsightsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Active weekly AI insights for the current learner
+ */
+
+export function useListLearningInsights<TData = Awaited<ReturnType<typeof listLearningInsights>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLearningInsights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLearningInsightsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLearningTeamUrl = () => {
+
+
+
+
+  return `/api/learning/team`
+}
+
+/**
+ * @summary Team readiness overview with per-certification breakdown (manager view)
+ */
+export const getLearningTeam = async ( options?: RequestInit): Promise<LearningTeamReadiness> => {
+
+  return customFetch<LearningTeamReadiness>(getGetLearningTeamUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLearningTeamQueryKey = () => {
+    return [
+    `/api/learning/team`
+    ] as const;
+    }
+
+
+export const getGetLearningTeamQueryOptions = <TData = Awaited<ReturnType<typeof getLearningTeam>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLearningTeamQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLearningTeam>>> = ({ signal }) => getLearningTeam({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLearningTeamQueryResult = NonNullable<Awaited<ReturnType<typeof getLearningTeam>>>
+export type GetLearningTeamQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Team readiness overview with per-certification breakdown (manager view)
+ */
+
+export function useGetLearningTeam<TData = Awaited<ReturnType<typeof getLearningTeam>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLearningTeam>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLearningTeamQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -22,6 +22,8 @@ tags:
     description: Learning content and semantic search
   - name: dashboard
     description: Dashboards and analytics
+  - name: learning
+    description: Learning journey, roadmaps, analytics and readiness
 paths:
   /healthz:
     get:
@@ -610,6 +612,191 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /learning/overview:
+    get:
+      operationId: getLearningOverview
+      tags: [learning]
+      summary: Learner's journey overview (plans, readiness, insights, next action)
+      responses:
+        "200":
+          description: Learning overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningOverview"
+
+  /learning/plans/{certificationId}:
+    get:
+      operationId: getLearningPlan
+      tags: [learning]
+      summary: Roadmap and readiness detail for one certification
+      parameters:
+        - name: certificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Learning plan detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPlanDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateLearningPlan
+      tags: [learning]
+      summary: Update a plan's target exam date or status
+      parameters:
+        - name: certificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLearningPlanInput"
+      responses:
+        "200":
+          description: Updated plan detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPlanDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /learning/plans:
+    post:
+      operationId: upsertLearningPlan
+      tags: [learning]
+      summary: Create or update a learning plan and auto-generate roadmap items
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertLearningPlanInput"
+      responses:
+        "200":
+          description: The plan detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPlanDetail"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /learning/plan-items/{id}/toggle:
+    post:
+      operationId: toggleLearningPlanItem
+      tags: [learning]
+      summary: Toggle a roadmap item's completion state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The updated item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPlanItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /learning/analytics/{certificationId}:
+    get:
+      operationId: getLearningAnalytics
+      tags: [learning]
+      summary: Practice history and analytics for one certification
+      parameters:
+        - name: certificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Learning analytics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningAnalytics"
+
+  /learning/progress/{certificationId}:
+    get:
+      operationId: getLearningProgress
+      tags: [learning]
+      summary: Readiness trajectory snapshots for one certification
+      parameters:
+        - name: certificationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Progress snapshots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProgressSnapshot"
+
+  /learning/insights:
+    get:
+      operationId: listLearningInsights
+      tags: [learning]
+      summary: Active weekly AI insights for the current learner
+      responses:
+        "200":
+          description: List of insights
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LearningInsight"
+
+  /learning/team:
+    get:
+      operationId: getLearningTeam
+      tags: [learning]
+      summary: Team readiness overview with per-certification breakdown (manager view)
+      responses:
+        "200":
+          description: Team readiness
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningTeamReadiness"
 
 components:
   schemas:
@@ -1224,3 +1411,355 @@ components:
           type: integer
         summary:
           type: string
+
+    LearningPlanItem:
+      type: object
+      required: [id, planId, type, title, orderIndex, status]
+      properties:
+        id:
+          type: integer
+        planId:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        topic:
+          type: ["string", "null"]
+        orderIndex:
+          type: integer
+        dueDate:
+          type: ["string", "null"]
+        status:
+          type: string
+        completedAt:
+          type: ["string", "null"]
+
+    LearningPlan:
+      type: object
+      required:
+        [id, certificationId, certificationTitle, certificationCode, status]
+      properties:
+        id:
+          type: integer
+        certificationId:
+          type: integer
+        certificationTitle:
+          type: string
+        certificationCode:
+          type: string
+        provider:
+          type: string
+        accentColor:
+          type: ["string", "null"]
+        targetExamDate:
+          type: ["string", "null"]
+        status:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ReadinessBreakdown:
+      type: object
+      required:
+        [baseScore, weakTopicPenalty, recencyAdjustment, frequencyBonus, attempts]
+      properties:
+        baseScore:
+          type: integer
+        weakTopicPenalty:
+          type: integer
+        recencyAdjustment:
+          type: integer
+        frequencyBonus:
+          type: integer
+        attempts:
+          type: integer
+
+    LearningPlanDetail:
+      type: object
+      required:
+        [plan, items, readiness, weakTopics, strongTopics, progressPercent, totalItems, completedItems]
+      properties:
+        plan:
+          $ref: "#/components/schemas/LearningPlan"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningPlanItem"
+        readiness:
+          type: integer
+        readinessBreakdown:
+          $ref: "#/components/schemas/ReadinessBreakdown"
+        weakTopics:
+          type: array
+          items:
+            type: string
+        strongTopics:
+          type: array
+          items:
+            type: string
+        progressPercent:
+          type: integer
+        totalItems:
+          type: integer
+        completedItems:
+          type: integer
+        daysRemaining:
+          type: ["integer", "null"]
+        studyPaceWarning:
+          type: ["string", "null"]
+
+    LearningPlanSummary:
+      type: object
+      required:
+        [certificationId, certificationTitle, certificationCode, provider, readiness, status, totalItems, completedItems]
+      properties:
+        certificationId:
+          type: integer
+        certificationTitle:
+          type: string
+        certificationCode:
+          type: string
+        provider:
+          type: string
+        accentColor:
+          type: ["string", "null"]
+        readiness:
+          type: integer
+        targetExamDate:
+          type: ["string", "null"]
+        daysRemaining:
+          type: ["integer", "null"]
+        totalItems:
+          type: integer
+        completedItems:
+          type: integer
+        status:
+          type: string
+
+    NextAction:
+      type: object
+      required: [type, title, description]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        certificationCode:
+          type: ["string", "null"]
+
+    LearningOverview:
+      type: object
+      required: [plans, insights, overallReadiness]
+      properties:
+        plans:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningPlanSummary"
+        insights:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningInsight"
+        nextAction:
+          oneOf:
+            - $ref: "#/components/schemas/NextAction"
+            - type: "null"
+        overallReadiness:
+          type: integer
+
+    UpsertLearningPlanInput:
+      type: object
+      required: [certificationId]
+      properties:
+        certificationId:
+          type: integer
+        targetExamDate:
+          type: ["string", "null"]
+
+    UpdateLearningPlanInput:
+      type: object
+      properties:
+        targetExamDate:
+          type: ["string", "null"]
+        status:
+          type: string
+
+    LearningInsight:
+      type: object
+      required: [id, weekKey, title, body, trend, status, createdAt]
+      properties:
+        id:
+          type: integer
+        certificationId:
+          type: ["integer", "null"]
+        certificationTitle:
+          type: ["string", "null"]
+        weekKey:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        trend:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+
+    ProgressSnapshot:
+      type: object
+      required: [id, certificationId, readinessScore, weakTopics, strongTopics, createdAt]
+      properties:
+        id:
+          type: integer
+        certificationId:
+          type: integer
+        readinessScore:
+          type: integer
+        weakTopics:
+          type: array
+          items:
+            type: string
+        strongTopics:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+
+    ScorePoint:
+      type: object
+      required: [date, scorePercent, mode]
+      properties:
+        date:
+          type: string
+        scorePercent:
+          type: integer
+        mode:
+          type: string
+
+    TopicAccuracy:
+      type: object
+      required: [topic, total, correct, accuracy]
+      properties:
+        topic:
+          type: string
+        total:
+          type: integer
+        correct:
+          type: integer
+        accuracy:
+          type: integer
+
+    SessionComparison:
+      type: object
+      required: [id, mode, totalQuestions, correctCount, scorePercent, completedAt]
+      properties:
+        id:
+          type: integer
+        mode:
+          type: string
+        totalQuestions:
+          type: integer
+        correctCount:
+          type: integer
+        scorePercent:
+          type: ["integer", "null"]
+        completedAt:
+          type: ["string", "null"]
+
+    LearningAnalytics:
+      type: object
+      required:
+        [certificationId, scoreOverTime, topicAccuracy, sessions, readinessTrajectory, totals]
+      properties:
+        certificationId:
+          type: integer
+        scoreOverTime:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScorePoint"
+        topicAccuracy:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicAccuracy"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionComparison"
+        readinessTrajectory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProgressSnapshot"
+        totals:
+          type: object
+          required: [attempts, averageScore, bestScore]
+          properties:
+            attempts:
+              type: integer
+            averageScore:
+              type: integer
+            bestScore:
+              type: integer
+
+    LearningTeamCertReadiness:
+      type: object
+      required: [certificationId, certificationCode, readiness, ready]
+      properties:
+        certificationId:
+          type: integer
+        certificationCode:
+          type: string
+        readiness:
+          type: integer
+        ready:
+          type: boolean
+
+    LearningTeamMember:
+      type: object
+      required: [id, name, role, averageReadiness, sessionsCompleted, certReadiness]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: string
+        avatarColor:
+          type: ["string", "null"]
+        averageReadiness:
+          type: integer
+        sessionsCompleted:
+          type: integer
+        certReadiness:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningTeamCertReadiness"
+
+    LearningTeamReadiness:
+      type: object
+      required: [members, certifications, averageReadiness, readyCount, totalTracked]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/LearningTeamMember"
+        certifications:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certification"
+        averageReadiness:
+          type: integer
+        readyCount:
+          type: integer
+        totalTracked:
+          type: integer

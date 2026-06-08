@@ -655,3 +655,333 @@ export const GetTopicSummaryResponse = zod.object({
 })
 
 
+/**
+ * @summary Learner's journey overview (plans, readiness, insights, next action)
+ */
+export const GetLearningOverviewResponse = zod.object({
+  "plans": zod.array(zod.object({
+  "certificationId": zod.number(),
+  "certificationTitle": zod.string(),
+  "certificationCode": zod.string(),
+  "provider": zod.string(),
+  "accentColor": zod.string().nullish(),
+  "readiness": zod.number(),
+  "targetExamDate": zod.string().nullish(),
+  "daysRemaining": zod.number().nullish(),
+  "totalItems": zod.number(),
+  "completedItems": zod.number(),
+  "status": zod.string()
+})),
+  "insights": zod.array(zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "weekKey": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "trend": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string()
+})),
+  "nextAction": zod.union([zod.object({
+  "type": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationCode": zod.string().nullish()
+}),zod.null()]).optional(),
+  "overallReadiness": zod.number()
+})
+
+
+/**
+ * @summary Roadmap and readiness detail for one certification
+ */
+export const GetLearningPlanParams = zod.object({
+  "certificationId": zod.coerce.number()
+})
+
+export const GetLearningPlanResponse = zod.object({
+  "plan": zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "certificationTitle": zod.string(),
+  "certificationCode": zod.string(),
+  "provider": zod.string().optional(),
+  "accentColor": zod.string().nullish(),
+  "targetExamDate": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.string().optional(),
+  "updatedAt": zod.string().optional()
+}),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "planId": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "topic": zod.string().nullish(),
+  "orderIndex": zod.number(),
+  "dueDate": zod.string().nullish(),
+  "status": zod.string(),
+  "completedAt": zod.string().nullish()
+})),
+  "readiness": zod.number(),
+  "readinessBreakdown": zod.object({
+  "baseScore": zod.number(),
+  "weakTopicPenalty": zod.number(),
+  "recencyAdjustment": zod.number(),
+  "frequencyBonus": zod.number(),
+  "attempts": zod.number()
+}).optional(),
+  "weakTopics": zod.array(zod.string()),
+  "strongTopics": zod.array(zod.string()),
+  "progressPercent": zod.number(),
+  "totalItems": zod.number(),
+  "completedItems": zod.number(),
+  "daysRemaining": zod.number().nullish(),
+  "studyPaceWarning": zod.string().nullish()
+})
+
+
+/**
+ * @summary Update a plan's target exam date or status
+ */
+export const UpdateLearningPlanParams = zod.object({
+  "certificationId": zod.coerce.number()
+})
+
+export const UpdateLearningPlanBody = zod.object({
+  "targetExamDate": zod.string().nullish(),
+  "status": zod.string().optional()
+})
+
+export const UpdateLearningPlanResponse = zod.object({
+  "plan": zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "certificationTitle": zod.string(),
+  "certificationCode": zod.string(),
+  "provider": zod.string().optional(),
+  "accentColor": zod.string().nullish(),
+  "targetExamDate": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.string().optional(),
+  "updatedAt": zod.string().optional()
+}),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "planId": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "topic": zod.string().nullish(),
+  "orderIndex": zod.number(),
+  "dueDate": zod.string().nullish(),
+  "status": zod.string(),
+  "completedAt": zod.string().nullish()
+})),
+  "readiness": zod.number(),
+  "readinessBreakdown": zod.object({
+  "baseScore": zod.number(),
+  "weakTopicPenalty": zod.number(),
+  "recencyAdjustment": zod.number(),
+  "frequencyBonus": zod.number(),
+  "attempts": zod.number()
+}).optional(),
+  "weakTopics": zod.array(zod.string()),
+  "strongTopics": zod.array(zod.string()),
+  "progressPercent": zod.number(),
+  "totalItems": zod.number(),
+  "completedItems": zod.number(),
+  "daysRemaining": zod.number().nullish(),
+  "studyPaceWarning": zod.string().nullish()
+})
+
+
+/**
+ * @summary Create or update a learning plan and auto-generate roadmap items
+ */
+export const UpsertLearningPlanBody = zod.object({
+  "certificationId": zod.number(),
+  "targetExamDate": zod.string().nullish()
+})
+
+export const UpsertLearningPlanResponse = zod.object({
+  "plan": zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "certificationTitle": zod.string(),
+  "certificationCode": zod.string(),
+  "provider": zod.string().optional(),
+  "accentColor": zod.string().nullish(),
+  "targetExamDate": zod.string().nullish(),
+  "status": zod.string(),
+  "createdAt": zod.string().optional(),
+  "updatedAt": zod.string().optional()
+}),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "planId": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "topic": zod.string().nullish(),
+  "orderIndex": zod.number(),
+  "dueDate": zod.string().nullish(),
+  "status": zod.string(),
+  "completedAt": zod.string().nullish()
+})),
+  "readiness": zod.number(),
+  "readinessBreakdown": zod.object({
+  "baseScore": zod.number(),
+  "weakTopicPenalty": zod.number(),
+  "recencyAdjustment": zod.number(),
+  "frequencyBonus": zod.number(),
+  "attempts": zod.number()
+}).optional(),
+  "weakTopics": zod.array(zod.string()),
+  "strongTopics": zod.array(zod.string()),
+  "progressPercent": zod.number(),
+  "totalItems": zod.number(),
+  "completedItems": zod.number(),
+  "daysRemaining": zod.number().nullish(),
+  "studyPaceWarning": zod.string().nullish()
+})
+
+
+/**
+ * @summary Toggle a roadmap item's completion state
+ */
+export const ToggleLearningPlanItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ToggleLearningPlanItemResponse = zod.object({
+  "id": zod.number(),
+  "planId": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "topic": zod.string().nullish(),
+  "orderIndex": zod.number(),
+  "dueDate": zod.string().nullish(),
+  "status": zod.string(),
+  "completedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Practice history and analytics for one certification
+ */
+export const GetLearningAnalyticsParams = zod.object({
+  "certificationId": zod.coerce.number()
+})
+
+export const GetLearningAnalyticsResponse = zod.object({
+  "certificationId": zod.number(),
+  "scoreOverTime": zod.array(zod.object({
+  "date": zod.string(),
+  "scorePercent": zod.number(),
+  "mode": zod.string()
+})),
+  "topicAccuracy": zod.array(zod.object({
+  "topic": zod.string(),
+  "total": zod.number(),
+  "correct": zod.number(),
+  "accuracy": zod.number()
+})),
+  "sessions": zod.array(zod.object({
+  "id": zod.number(),
+  "mode": zod.string(),
+  "totalQuestions": zod.number(),
+  "correctCount": zod.number(),
+  "scorePercent": zod.number().nullable(),
+  "completedAt": zod.string().nullable()
+})),
+  "readinessTrajectory": zod.array(zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "readinessScore": zod.number(),
+  "weakTopics": zod.array(zod.string()),
+  "strongTopics": zod.array(zod.string()),
+  "createdAt": zod.string()
+})),
+  "totals": zod.object({
+  "attempts": zod.number(),
+  "averageScore": zod.number(),
+  "bestScore": zod.number()
+})
+})
+
+
+/**
+ * @summary Readiness trajectory snapshots for one certification
+ */
+export const GetLearningProgressParams = zod.object({
+  "certificationId": zod.coerce.number()
+})
+
+export const GetLearningProgressResponseItem = zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number(),
+  "readinessScore": zod.number(),
+  "weakTopics": zod.array(zod.string()),
+  "strongTopics": zod.array(zod.string()),
+  "createdAt": zod.string()
+})
+export const GetLearningProgressResponse = zod.array(GetLearningProgressResponseItem)
+
+
+/**
+ * @summary Active weekly AI insights for the current learner
+ */
+export const ListLearningInsightsResponseItem = zod.object({
+  "id": zod.number(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "weekKey": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "trend": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string()
+})
+export const ListLearningInsightsResponse = zod.array(ListLearningInsightsResponseItem)
+
+
+/**
+ * @summary Team readiness overview with per-certification breakdown (manager view)
+ */
+export const GetLearningTeamResponse = zod.object({
+  "members": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.string(),
+  "avatarColor": zod.string().nullish(),
+  "averageReadiness": zod.number(),
+  "sessionsCompleted": zod.number(),
+  "certReadiness": zod.array(zod.object({
+  "certificationId": zod.number(),
+  "certificationCode": zod.string(),
+  "readiness": zod.number(),
+  "ready": zod.boolean()
+}))
+})),
+  "certifications": zod.array(zod.object({
+  "id": zod.number(),
+  "slug": zod.string(),
+  "provider": zod.string(),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "level": zod.string(),
+  "topics": zod.array(zod.string()),
+  "examDurationMinutes": zod.number(),
+  "passingScore": zod.number(),
+  "accentColor": zod.string().nullish(),
+  "questionCount": zod.number()
+})),
+  "averageReadiness": zod.number(),
+  "readyCount": zod.number(),
+  "totalTracked": zod.number()
+})
+
+

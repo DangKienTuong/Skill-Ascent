@@ -5,8 +5,10 @@ import {
   useGetMe,
   useListRecommendations,
   useDismissRecommendation,
+  useGetLearningOverview,
   getGetDashboardSummaryQueryKey,
-  getListRecommendationsQueryKey
+  getListRecommendationsQueryKey,
+  getGetLearningOverviewQueryKey
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { 
@@ -20,7 +22,13 @@ import {
   Shield,
   Bot,
   X,
-  Lightbulb
+  Lightbulb,
+  Map,
+  Flag,
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  CalendarClock
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -41,7 +49,18 @@ export default function Dashboard() {
       queryKey: getListRecommendationsQueryKey()
     }
   });
+  const { data: learning } = useGetLearningOverview({
+    query: {
+      queryKey: getGetLearningOverviewQueryKey()
+    }
+  });
   const dismissRecommendation = useDismissRecommendation();
+
+  const trendIcon = (trend: string) => {
+    if (trend === "up") return <TrendingUp className="w-4 h-4 text-green-600" />;
+    if (trend === "down") return <TrendingDown className="w-4 h-4 text-red-600" />;
+    return <Minus className="w-4 h-4 text-slate-400" />;
+  };
 
   const handleDismiss = async (id: number) => {
     try {
@@ -145,6 +164,113 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Learning Journey */}
+      {learning && (
+        <div className="mb-10">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50">Learning Journey</h2>
+            <Link href="/journey">
+              <Button variant="ghost" className="text-blue-600 hover:text-blue-700">
+                Open Journey <ArrowRight className="w-4 h-4 ml-1" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Overall readiness + next action */}
+            <Card className="shadow-sm bg-gradient-to-br from-blue-600 to-indigo-700 text-white border-0">
+              <CardContent className="p-6">
+                <div className="flex items-center gap-4 mb-4">
+                  <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center">
+                    <Target className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-blue-100">Overall Readiness</p>
+                    <p className="text-3xl font-bold">{learning.overallReadiness}%</p>
+                  </div>
+                </div>
+                {learning.nextAction && (
+                  <div className="rounded-lg bg-white/10 p-3">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-blue-100 mb-1">
+                      <Flag className="w-3.5 h-3.5" /> Next Action
+                    </div>
+                    <p className="text-sm font-semibold leading-snug">{learning.nextAction.title}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Roadmap quick-view */}
+            <Card className="shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Map className="w-4 h-4 text-blue-600" /> Active Goals
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {learning.plans.length > 0 ? (
+                  learning.plans.slice(0, 3).map((plan) => (
+                    <Link key={plan.certificationId} href={`/journey/${plan.certificationId}`}>
+                      <div className="group cursor-pointer">
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="font-medium text-slate-700 dark:text-slate-300 group-hover:text-blue-600 line-clamp-1">
+                            {plan.certificationCode}
+                          </span>
+                          <span className="text-slate-500 flex items-center gap-2">
+                            {plan.daysRemaining != null && (
+                              <span className="flex items-center gap-0.5 text-xs">
+                                <CalendarClock className="w-3 h-3" />
+                                {plan.daysRemaining < 0 ? "Overdue" : `${plan.daysRemaining}d`}
+                              </span>
+                            )}
+                            {plan.readiness}%
+                          </span>
+                        </div>
+                        <Progress value={plan.readiness} className="h-1.5" />
+                      </div>
+                    </Link>
+                  ))
+                ) : (
+                  <div className="text-center py-4">
+                    <p className="text-sm text-slate-500 mb-3">No goals set yet.</p>
+                    <Link href="/journey">
+                      <Button size="sm" variant="outline">Set a Goal</Button>
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Top insights */}
+            <Card className="shadow-sm">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Lightbulb className="w-4 h-4 text-amber-500" /> Weekly Insights
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {learning.insights.length > 0 ? (
+                  learning.insights.slice(0, 3).map((insight) => (
+                    <div key={insight.id} className="flex items-start gap-2">
+                      {trendIcon(insight.trend)}
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-1">
+                          {insight.title}
+                        </p>
+                        <p className="text-xs text-slate-500 line-clamp-2">{insight.body}</p>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500 py-4 text-center">
+                    Complete sessions to unlock AI insights.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Column */}

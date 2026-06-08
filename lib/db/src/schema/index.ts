@@ -10,3 +10,7 @@ export * from "./aiConversations";
 export * from "./aiMessages";
 export * from "./recommendations";
 export * from "./aiTopicSummaries";
+export * from "./learningPlans";
+export * from "./learningPlanItems";
+export * from "./progressSnapshots";
+export * from "./learningInsights";

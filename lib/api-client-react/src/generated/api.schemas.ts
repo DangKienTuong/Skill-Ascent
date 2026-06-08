@@ -324,6 +324,196 @@ export interface TopicSummary {
   summary: string;
 }
 
+export interface LearningPlanItem {
+  id: number;
+  planId: number;
+  type: string;
+  title: string;
+  /** @nullable */
+  topic?: string | null;
+  orderIndex: number;
+  /** @nullable */
+  dueDate?: string | null;
+  status: string;
+  /** @nullable */
+  completedAt?: string | null;
+}
+
+export interface LearningPlan {
+  id: number;
+  certificationId: number;
+  certificationTitle: string;
+  certificationCode: string;
+  provider?: string;
+  /** @nullable */
+  accentColor?: string | null;
+  /** @nullable */
+  targetExamDate?: string | null;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ReadinessBreakdown {
+  baseScore: number;
+  weakTopicPenalty: number;
+  recencyAdjustment: number;
+  frequencyBonus: number;
+  attempts: number;
+}
+
+export interface LearningPlanDetail {
+  plan: LearningPlan;
+  items: LearningPlanItem[];
+  readiness: number;
+  readinessBreakdown?: ReadinessBreakdown;
+  weakTopics: string[];
+  strongTopics: string[];
+  progressPercent: number;
+  totalItems: number;
+  completedItems: number;
+  /** @nullable */
+  daysRemaining?: number | null;
+  /** @nullable */
+  studyPaceWarning?: string | null;
+}
+
+export interface LearningPlanSummary {
+  certificationId: number;
+  certificationTitle: string;
+  certificationCode: string;
+  provider: string;
+  /** @nullable */
+  accentColor?: string | null;
+  readiness: number;
+  /** @nullable */
+  targetExamDate?: string | null;
+  /** @nullable */
+  daysRemaining?: number | null;
+  totalItems: number;
+  completedItems: number;
+  status: string;
+}
+
+export interface NextAction {
+  type: string;
+  title: string;
+  description: string;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationCode?: string | null;
+}
+
+export interface LearningInsight {
+  id: number;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationTitle?: string | null;
+  weekKey: string;
+  title: string;
+  body: string;
+  trend: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface LearningOverview {
+  plans: LearningPlanSummary[];
+  insights: LearningInsight[];
+  nextAction?: NextAction | null;
+  overallReadiness: number;
+}
+
+export interface UpsertLearningPlanInput {
+  certificationId: number;
+  /** @nullable */
+  targetExamDate?: string | null;
+}
+
+export interface UpdateLearningPlanInput {
+  /** @nullable */
+  targetExamDate?: string | null;
+  status?: string;
+}
+
+export interface ProgressSnapshot {
+  id: number;
+  certificationId: number;
+  readinessScore: number;
+  weakTopics: string[];
+  strongTopics: string[];
+  createdAt: string;
+}
+
+export interface ScorePoint {
+  date: string;
+  scorePercent: number;
+  mode: string;
+}
+
+export interface TopicAccuracy {
+  topic: string;
+  total: number;
+  correct: number;
+  accuracy: number;
+}
+
+export interface SessionComparison {
+  id: number;
+  mode: string;
+  totalQuestions: number;
+  correctCount: number;
+  /** @nullable */
+  scorePercent: number | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export type LearningAnalyticsTotals = {
+  attempts: number;
+  averageScore: number;
+  bestScore: number;
+};
+
+export interface LearningAnalytics {
+  certificationId: number;
+  scoreOverTime: ScorePoint[];
+  topicAccuracy: TopicAccuracy[];
+  sessions: SessionComparison[];
+  readinessTrajectory: ProgressSnapshot[];
+  totals: LearningAnalyticsTotals;
+}
+
+export interface LearningTeamCertReadiness {
+  certificationId: number;
+  certificationCode: string;
+  readiness: number;
+  ready: boolean;
+}
+
+export interface LearningTeamMember {
+  id: string;
+  name: string;
+  /** @nullable */
+  email?: string | null;
+  role: string;
+  /** @nullable */
+  avatarColor?: string | null;
+  averageReadiness: number;
+  sessionsCompleted: number;
+  certReadiness: LearningTeamCertReadiness[];
+}
+
+export interface LearningTeamReadiness {
+  members: LearningTeamMember[];
+  certifications: Certification[];
+  averageReadiness: number;
+  readyCount: number;
+  totalTracked: number;
+}
+
 export type ListCertificationsParams = {
 provider?: string;
 level?: string;

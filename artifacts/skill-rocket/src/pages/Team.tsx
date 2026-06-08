@@ -1,18 +1,17 @@
-import React from "react";
-import { 
-  useGetTeamReadiness,
-  getGetTeamReadinessQueryKey
+import React, { useMemo, useState } from "react";
+import {
+  useGetLearningTeam,
+  getGetLearningTeamQueryKey,
 } from "@workspace/api-client-react";
-import { 
-  Users, 
-  TrendingUp,
-  Award,
-  Search
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Users, TrendingUp, Award, Search, Download } from "lucide-react";
+import {
+  Card,
+  CardContent,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -20,15 +19,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  TableBody
+  TableBody,
 } from "@/components/ui/table";
 
+const CSV_EXPORT_URL = `${import.meta.env.BASE_URL}api/learning/team/export.csv`.replace(
+  /\/{2,}/g,
+  "/",
+);
+
 export default function Team() {
-  const { data: teamData, isLoading } = useGetTeamReadiness({
-    query: {
-      queryKey: getGetTeamReadinessQueryKey()
-    }
+  const { data: teamData, isLoading } = useGetLearningTeam({
+    query: { queryKey: getGetLearningTeamQueryKey() },
   });
+  const [search, setSearch] = useState("");
+
+  const filteredMembers = useMemo(() => {
+    if (!teamData) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return teamData.members;
+    return teamData.members.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        (m.email ?? "").toLowerCase().includes(q),
+    );
+  }, [teamData, search]);
 
   if (isLoading) {
     return (
@@ -48,11 +62,21 @@ export default function Team() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
-      <div className="mb-10">
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mb-2">
-          Team Readiness
-        </h1>
-        <p className="text-slate-500">Monitor your squad's certification progress and pinpoint where coaching is needed.</p>
+      <div className="mb-10 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mb-2">
+            Team Readiness
+          </h1>
+          <p className="text-slate-500">
+            Monitor your squad's certification readiness and pinpoint where
+            coaching is needed.
+          </p>
+        </div>
+        <a href={CSV_EXPORT_URL} download>
+          <Button variant="outline">
+            <Download className="w-4 h-4 mr-2" /> Export CSV
+          </Button>
+        </a>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
@@ -69,7 +93,7 @@ export default function Team() {
             </div>
           </CardContent>
         </Card>
-        
+
         <Card className="shadow-sm">
           <CardContent className="p-6">
             <div className="flex items-center gap-4">
@@ -77,8 +101,12 @@ export default function Team() {
                 <TrendingUp className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-sm font-medium text-slate-500">Avg Readiness</p>
-                <p className="text-3xl font-bold text-slate-900">{teamData.averageReadiness || 0}%</p>
+                <p className="text-sm font-medium text-slate-500">
+                  Avg Readiness
+                </p>
+                <p className="text-3xl font-bold text-slate-900">
+                  {teamData.averageReadiness || 0}%
+                </p>
               </div>
             </div>
           </CardContent>
@@ -91,8 +119,13 @@ export default function Team() {
                 <Award className="w-6 h-6" />
               </div>
               <div>
-                <p className="text-sm font-medium text-slate-500">Tracked Certs</p>
-                <p className="text-3xl font-bold text-slate-900">{teamData.certifications.length}</p>
+                <p className="text-sm font-medium text-slate-500">Exam-Ready</p>
+                <p className="text-3xl font-bold text-slate-900">
+                  {teamData.readyCount}
+                  <span className="text-lg text-slate-400">
+                    /{teamData.totalTracked}
+                  </span>
+                </p>
               </div>
             </div>
           </CardContent>
@@ -101,10 +134,17 @@ export default function Team() {
 
       <Card className="shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-          <h2 className="font-semibold text-slate-900">Member Progress Matrix</h2>
+          <h2 className="font-semibold text-slate-900">
+            Readiness Matrix
+          </h2>
           <div className="relative w-64">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input className="h-9 pl-9 bg-white" placeholder="Search members..." />
+            <Input
+              className="h-9 pl-9 bg-white"
+              placeholder="Search members..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -113,17 +153,22 @@ export default function Team() {
               <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
                 <TableHead className="w-[250px]">Team Member</TableHead>
                 <TableHead className="w-[150px]">Avg Readiness</TableHead>
-                {teamData.certifications.map(cert => (
-                  <TableHead key={cert.id} className="text-center min-w-[120px]">
+                {teamData.certifications.map((cert) => (
+                  <TableHead
+                    key={cert.id}
+                    className="text-center min-w-[120px]"
+                  >
                     <div className="flex flex-col items-center">
-                      <span className="text-xs text-blue-600 font-mono bg-blue-50 px-2 rounded">{cert.code}</span>
+                      <span className="text-xs text-blue-600 font-mono bg-blue-50 px-2 rounded">
+                        {cert.code}
+                      </span>
                     </div>
                   </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {teamData.members.map(member => (
+              {filteredMembers.map((member) => (
                 <TableRow key={member.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -133,28 +178,41 @@ export default function Team() {
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="font-medium text-slate-900 text-sm">{member.name}</p>
+                        <p className="font-medium text-slate-900 text-sm">
+                          {member.name}
+                        </p>
                         <p className="text-xs text-slate-500">{member.email}</p>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Progress value={member.averageReadiness} className="h-2 w-16" />
-                      <span className="text-sm font-medium">{member.averageReadiness}%</span>
+                      <Progress
+                        value={member.averageReadiness}
+                        className="h-2 w-16"
+                      />
+                      <span className="text-sm font-medium">
+                        {member.averageReadiness}%
+                      </span>
                     </div>
                   </TableCell>
-                  {teamData.certifications.map(cert => {
-                    const scoreObj = member.certScores.find(s => s.certificationId === cert.id);
-                    const score = scoreObj?.score;
+                  {teamData.certifications.map((cert) => {
+                    const cr = member.certReadiness.find(
+                      (s) => s.certificationId === cert.id,
+                    );
                     return (
                       <TableCell key={cert.id} className="text-center">
-                        {score !== undefined ? (
-                          <div className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            score >= cert.passingScore ? 'bg-green-100 text-green-800' : 
-                            score >= 50 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'
-                          }`}>
-                            {score}%
+                        {cr ? (
+                          <div
+                            className={`inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                              cr.ready
+                                ? "bg-green-100 text-green-800"
+                                : cr.readiness >= 50
+                                  ? "bg-yellow-100 text-yellow-800"
+                                  : "bg-red-100 text-red-800"
+                            }`}
+                          >
+                            {cr.readiness}%
                           </div>
                         ) : (
                           <span className="text-slate-300 text-xs">—</span>
@@ -164,6 +222,16 @@ export default function Team() {
                   })}
                 </TableRow>
               ))}
+              {filteredMembers.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={2 + teamData.certifications.length}
+                    className="text-center text-slate-500 py-8"
+                  >
+                    No members match your search.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

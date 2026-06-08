@@ -16,6 +16,7 @@ import {
   serializeQuestion,
 } from "../lib/serialize";
 import { ensureWeaknessReport } from "./ai";
+import { recordProgressSnapshot, ensureWeeklyInsight } from "./learning";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -605,6 +606,17 @@ router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
   void ensureWeaknessReport(updated.id).catch((err) =>
     logger.warn({ err }, "background weakness report generation failed"),
   );
+
+  // Record a readiness snapshot, then (after the snapshot exists so the weekly
+  // insight can compute a delta) generate this week's AI insight. Both are
+  // fire-and-forget and non-fatal.
+  void recordProgressSnapshot(updated.userId, updated.certificationId)
+    .then(() =>
+      ensureWeeklyInsight(updated.userId, updated.certificationId),
+    )
+    .catch((err) =>
+      logger.warn({ err }, "background readiness/insight update failed"),
+    );
 });
 
 router.get("/exam-sessions/:id/summary", requireAuth, async (req, res) => {

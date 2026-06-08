@@ -11,7 +11,8 @@ import {
   Menu,
   ChevronDown,
   UserCircle,
-  Bot
+  Bot,
+  Map
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -40,6 +41,7 @@ export default function AppShell({ children }: AppShellProps) {
 
   const navigation = [
     { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { name: "Learning Journey", href: "/journey", icon: Map },
     { name: "AI Coach", href: "/coach", icon: Bot },
     { name: "Certifications", href: "/certifications", icon: Award },
     { name: "Library", href: "/library", icon: BookOpen },

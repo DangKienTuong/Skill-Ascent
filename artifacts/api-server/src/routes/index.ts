@@ -7,6 +7,7 @@ import examSessionsRouter from "./examSessions";
 import contentRouter from "./content";
 import dashboardRouter from "./dashboard";
 import aiRouter from "./ai";
+import learningRouter from "./learning";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(examSessionsRouter);
 router.use(contentRouter);
 router.use(dashboardRouter);
 router.use(aiRouter);
+router.use(learningRouter);
 
 export default router;

@@ -276,6 +276,78 @@ export async function generateTopicSummary(params: {
   return completion.choices[0]?.message?.content?.trim() ?? "";
 }
 
+export interface WeeklyInsight {
+  title: string;
+  body: string;
+  trend: "up" | "down" | "flat";
+}
+
+export async function generateWeeklyInsight(params: {
+  certTitle: string;
+  certCode: string;
+  readiness: number;
+  readinessDelta: number;
+  weakTopics: string[];
+  strongTopics: string[];
+  attemptsThisWeek: number;
+  improvedTopics: { topic: string; delta: number }[];
+  declinedTopics: { topic: string; delta: number }[];
+}): Promise<WeeklyInsight> {
+  const openai = getClient();
+  const fmt = (list: { topic: string; delta: number }[]) =>
+    list.length
+      ? list
+          .map(
+            (t) =>
+              `${t.topic} (${t.delta >= 0 ? "+" : ""}${Math.round(t.delta)}%)`,
+          )
+          .join(", ")
+      : "none";
+
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.5,
+    response_format: { type: "json_object" },
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a cloud certification coach writing a learner's weekly progress " +
+          "insight. Be concise, specific, and motivating without exaggerating. " +
+          "Respond ONLY with JSON. Do not use emojis.",
+      },
+      {
+        role: "user",
+        content: `Certification: ${params.certTitle} (${params.certCode})
+Current readiness score: ${params.readiness}/100 (change this week: ${
+          params.readinessDelta >= 0 ? "+" : ""
+        }${params.readinessDelta})
+Practice attempts this week: ${params.attemptsThisWeek}
+Topics that improved: ${fmt(params.improvedTopics)}
+Topics that declined: ${fmt(params.declinedTopics)}
+Current weak topics: ${params.weakTopics.join(", ") || "none"}
+Current strong topics: ${params.strongTopics.join(", ") || "none"}
+Return JSON with this exact shape:
+{
+  "title": "short headline (max 8 words) summarizing the week",
+  "body": "2-3 sentences: what went well, what to focus on next, and one concrete next step",
+  "trend": "up" | "down" | "flat"
+}`,
+      },
+    ],
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "{}";
+  const parsed = JSON.parse(raw) as WeeklyInsight;
+  if (!parsed.title || !parsed.body) {
+    throw new Error("AI returned malformed weekly insight");
+  }
+  if (parsed.trend !== "up" && parsed.trend !== "down" && parsed.trend !== "flat") {
+    parsed.trend = "flat";
+  }
+  return parsed;
+}
+
 export async function embedText(text: string): Promise<number[]> {
   const openai = getClient();
   const res = await openai.embeddings.create({
