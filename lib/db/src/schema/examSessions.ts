@@ -27,6 +27,7 @@ export const examSessionsTable = pgTable("exam_sessions", {
   scorePercent: integer("score_percent"),
   timeSpentSeconds: integer("time_spent_seconds"),
   weakTopics: jsonb("weak_topics").$type<string[]>(),
+  weaknessSummary: text("weakness_summary"),
   startedAt: timestamp("started_at").notNull().defaultNow(),
   completedAt: timestamp("completed_at"),
 });

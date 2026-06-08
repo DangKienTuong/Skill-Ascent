@@ -6,3 +6,7 @@ export * from "./examSessions";
 export * from "./examAnswers";
 export * from "./learningSources";
 export * from "./contentChunks";
+export * from "./aiConversations";
+export * from "./aiMessages";
+export * from "./recommendations";
+export * from "./aiTopicSummaries";

@@ -13,6 +13,7 @@ import Dashboard from "@/pages/Dashboard";
 import Certifications from "@/pages/Certifications";
 import CertificationDetail from "@/pages/CertificationDetail";
 import PracticeSession from "@/pages/PracticeSession";
+import Coach from "@/pages/Coach";
 import ExamSession from "@/pages/ExamSession";
 import Results from "@/pages/Results";
 import Library from "@/pages/Library";
@@ -203,6 +204,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/sign-up/*?" component={SignUpPage} />
             
             <ProtectedRoute path="/dashboard" component={Dashboard} />
+            <ProtectedRoute path="/coach" component={Coach} />
             <ProtectedRoute path="/certifications" component={Certifications} />
             <ProtectedRoute path="/certifications/:id" component={CertificationDetail} />
             <ProtectedRoute path="/practice/:sessionId" component={PracticeSession} />

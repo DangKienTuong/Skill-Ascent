@@ -32,6 +32,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import TopicSummaryCard from "@/components/TopicSummaryCard";
 
 export default function CertificationDetail({ params }: { params: { id: string } }) {
   const certId = parseInt(params.id);
@@ -163,17 +164,19 @@ export default function CertificationDetail({ params }: { params: { id: string }
           <Card>
             <CardHeader>
               <CardTitle>Exam Topics</CardTitle>
-              <CardDescription>Topics covered in this certification</CardDescription>
+              <CardDescription>
+                Expand a topic for an AI-generated overview from your study library
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {cert.topicBreakdown.map((tb, i) => (
-                  <div key={i} className="flex justify-between items-center p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-                    <span className="font-medium text-slate-700">{tb.topic}</span>
-                    <Badge variant="secondary" className="bg-white">
-                      {tb.count} questions available
-                    </Badge>
-                  </div>
+                  <TopicSummaryCard
+                    key={i}
+                    certificationId={certId}
+                    topic={tb.topic}
+                    count={tb.count}
+                  />
                 ))}
               </div>
             </CardContent>

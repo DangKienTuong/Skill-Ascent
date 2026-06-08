@@ -514,3 +514,144 @@ export const GetTeamReadinessResponse = zod.object({
 })
 
 
+/**
+ * @summary List the current user's coach conversations
+ */
+export const ListConversationsResponseItem = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListConversationsResponse = zod.array(ListConversationsResponseItem)
+
+
+/**
+ * @summary Start a new coach conversation
+ */
+export const CreateConversationBody = zod.object({
+  "certificationId": zod.number().optional(),
+  "title": zod.string().optional()
+})
+
+
+/**
+ * @summary Get a conversation with its messages
+ */
+export const GetConversationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetConversationResponse = zod.object({
+  "conversation": zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+}),
+  "messages": zod.array(zod.object({
+  "id": zod.number(),
+  "role": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Delete a conversation
+ */
+export const DeleteConversationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary List the current user's active study recommendations
+ */
+export const ListRecommendationsResponseItem = zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "topics": zod.array(zod.string()),
+  "priority": zod.number(),
+  "status": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "sessionId": zod.number().nullish(),
+  "createdAt": zod.string()
+})
+export const ListRecommendationsResponse = zod.array(ListRecommendationsResponseItem)
+
+
+/**
+ * @summary Dismiss a study recommendation
+ */
+export const DismissRecommendationParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DismissRecommendationResponse = zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "topics": zod.array(zod.string()),
+  "priority": zod.number(),
+  "status": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "sessionId": zod.number().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary AI weakness analysis for a completed exam session
+ */
+export const GetWeaknessReportParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetWeaknessReportResponse = zod.object({
+  "available": zod.boolean(),
+  "summary": zod.string().nullish(),
+  "recommendations": zod.array(zod.object({
+  "id": zod.number(),
+  "type": zod.string(),
+  "title": zod.string(),
+  "body": zod.string(),
+  "topics": zod.array(zod.string()),
+  "priority": zod.number(),
+  "status": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationTitle": zod.string().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "sessionId": zod.number().nullish(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary AI-generated study summary for a certification topic (cached)
+ */
+export const GetTopicSummaryQueryParams = zod.object({
+  "certificationId": zod.coerce.number(),
+  "topic": zod.coerce.string()
+})
+
+export const GetTopicSummaryResponse = zod.object({
+  "topic": zod.string(),
+  "certificationId": zod.number(),
+  "summary": zod.string()
+})
+
+

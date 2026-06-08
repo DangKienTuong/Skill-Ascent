@@ -440,6 +440,177 @@ paths:
               schema:
                 $ref: "#/components/schemas/TeamReadiness"
 
+  /ai/conversations:
+    get:
+      operationId: listConversations
+      tags: [coach]
+      summary: List the current user's coach conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+    post:
+      operationId: createConversation
+      tags: [coach]
+      summary: Start a new coach conversation
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateConversationInput"
+      responses:
+        "201":
+          description: The created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Conversation"
+
+  /ai/conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [coach]
+      summary: Get a conversation with its messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteConversation
+      tags: [coach]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /ai/recommendations:
+    get:
+      operationId: listRecommendations
+      tags: [coach]
+      summary: List the current user's active study recommendations
+      responses:
+        "200":
+          description: List of recommendations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Recommendation"
+
+  /ai/recommendations/{id}/dismiss:
+    post:
+      operationId: dismissRecommendation
+      tags: [coach]
+      summary: Dismiss a study recommendation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The dismissed recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Recommendation"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /ai/exam-sessions/{id}/weakness:
+    get:
+      operationId: getWeaknessReport
+      tags: [coach]
+      summary: AI weakness analysis for a completed exam session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Weakness report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeaknessReport"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /ai/topic-summary:
+    get:
+      operationId: getTopicSummary
+      tags: [coach]
+      summary: AI-generated study summary for a certification topic (cached)
+      parameters:
+        - name: certificationId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: topic
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Topic summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicSummary"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
 components:
   schemas:
     HealthStatus:
@@ -949,3 +1120,107 @@ components:
             $ref: "#/components/schemas/Certification"
         averageReadiness:
           type: integer
+
+    Conversation:
+      type: object
+      required: [id, title, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        certificationTitle:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    CreateConversationInput:
+      type: object
+      properties:
+        certificationId:
+          type: integer
+        title:
+          type: string
+
+    Message:
+      type: object
+      required: [id, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+
+    ConversationDetail:
+      type: object
+      required: [conversation, messages]
+      properties:
+        conversation:
+          $ref: "#/components/schemas/Conversation"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+
+    Recommendation:
+      type: object
+      required: [id, type, title, body, topics, priority, status, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        topics:
+          type: array
+          items:
+            type: string
+        priority:
+          type: integer
+        status:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        certificationTitle:
+          type: ["string", "null"]
+        certificationCode:
+          type: ["string", "null"]
+        sessionId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+
+    WeaknessReport:
+      type: object
+      required: [available, recommendations]
+      properties:
+        available:
+          type: boolean
+        summary:
+          type: ["string", "null"]
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Recommendation"
+
+    TopicSummary:
+      type: object
+      required: [topic, certificationId, summary]
+      properties:
+        topic:
+          type: string
+        certificationId:
+          type: integer
+        summary:
+          type: string

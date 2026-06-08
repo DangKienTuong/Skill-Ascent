@@ -3,8 +3,12 @@ import { Link } from "wouter";
 import { 
   useGetDashboardSummary, 
   useGetMe,
-  getGetDashboardSummaryQueryKey
+  useListRecommendations,
+  useDismissRecommendation,
+  getGetDashboardSummaryQueryKey,
+  getListRecommendationsQueryKey
 } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { 
   Rocket, 
   Target, 
@@ -13,20 +17,42 @@ import {
   Activity, 
   ArrowRight,
   BookOpen,
-  Shield
+  Shield,
+  Bot,
+  X,
+  Lightbulb
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 export default function Dashboard() {
+  const queryClient = useQueryClient();
   const { data: user } = useGetMe();
   const { data: summary, isLoading } = useGetDashboardSummary({
     query: {
       queryKey: getGetDashboardSummaryQueryKey()
     }
   });
+  const { data: recommendations } = useListRecommendations({
+    query: {
+      queryKey: getListRecommendationsQueryKey()
+    }
+  });
+  const dismissRecommendation = useDismissRecommendation();
+
+  const handleDismiss = async (id: number) => {
+    try {
+      await dismissRecommendation.mutateAsync({ id });
+      await queryClient.invalidateQueries({
+        queryKey: getListRecommendationsQueryKey()
+      });
+    } catch (err) {
+      console.error("Failed to dismiss recommendation", err);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -231,6 +257,71 @@ export default function Dashboard() {
 
         {/* Sidebar Column */}
         <div className="space-y-8">
+          {/* AI Recommendations */}
+          {recommendations && recommendations.length > 0 && (
+            <Card className="shadow-sm border-blue-100">
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                    <Bot className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Coach Recommendations</CardTitle>
+                    <CardDescription>Personalized next steps</CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {recommendations.slice(0, 4).map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="group relative rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4"
+                  >
+                    <button
+                      onClick={() => handleDismiss(rec.id)}
+                      className="absolute top-2 right-2 text-slate-300 hover:text-slate-500 transition-colors"
+                      aria-label="Dismiss"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <div className="flex items-start gap-2 pr-5">
+                      <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
+                          {rec.title}
+                        </p>
+                        <p className="text-xs text-slate-500 leading-relaxed mb-2">
+                          {rec.body}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {rec.certificationCode && (
+                            <Badge variant="secondary" className="text-[10px] font-mono bg-white">
+                              {rec.certificationCode}
+                            </Badge>
+                          )}
+                          {rec.topics.slice(0, 2).map((t, i) => (
+                            <Badge
+                              key={i}
+                              variant="outline"
+                              className="text-[10px] text-slate-500"
+                            >
+                              {t}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <Link href="/coach">
+                  <Button variant="ghost" className="w-full justify-between text-blue-600 hover:text-blue-700 mt-1">
+                    Ask the Coach <ArrowRight className="w-4 h-4 ml-1" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Weak Topics */}
           <Card className="shadow-sm">
             <CardHeader>

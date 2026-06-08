@@ -107,6 +107,175 @@ Explain why the correct answer is right and, if the learner was wrong, why their
   return completion.choices[0]?.message?.content?.trim() ?? "";
 }
 
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+const COACH_SYSTEM_PROMPT =
+  "You are Skills Rocket Coach, an expert cloud certification tutor for AWS, " +
+  "Microsoft Azure, and Google Cloud exams. Be encouraging, precise, and concise. " +
+  "Use the provided reference material when it is relevant, and ground your answers " +
+  "in real exam concepts. When you are unsure, say so rather than inventing facts. " +
+  "Format answers in Markdown: use short paragraphs, bullet lists, and fenced code " +
+  "blocks where helpful. Do not use emojis.";
+
+function buildCoachMessages(params: {
+  history: ChatMessage[];
+  context?: string;
+}): ChatMessage[] {
+  const messages: ChatMessage[] = [{ role: "system", content: COACH_SYSTEM_PROMPT }];
+  if (params.context && params.context.trim()) {
+    messages.push({
+      role: "system",
+      content:
+        "Reference material retrieved from the study library. Use it when relevant " +
+        "and cite the concepts naturally:\n\n" +
+        params.context.trim(),
+    });
+  }
+  messages.push(...params.history);
+  return messages;
+}
+
+export async function* streamCoachReply(params: {
+  history: ChatMessage[];
+  context?: string;
+}): AsyncGenerator<string> {
+  const openai = getClient();
+  const stream = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.5,
+    stream: true,
+    messages: buildCoachMessages(params),
+  });
+  for await (const chunk of stream) {
+    const delta = chunk.choices[0]?.delta?.content;
+    if (delta) yield delta;
+  }
+}
+
+export async function generateCoachReply(params: {
+  history: ChatMessage[];
+  context?: string;
+}): Promise<string> {
+  const openai = getClient();
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.5,
+    messages: buildCoachMessages(params),
+  });
+  return completion.choices[0]?.message?.content?.trim() ?? "";
+}
+
+export interface WeaknessRecommendation {
+  type: "focus" | "revision" | "resource";
+  title: string;
+  body: string;
+  topics: string[];
+  priority: number;
+}
+
+export interface WeaknessReport {
+  summary: string;
+  recommendations: WeaknessRecommendation[];
+}
+
+export async function generateWeaknessReport(params: {
+  certTitle: string;
+  certCode: string;
+  scorePercent: number;
+  passingScore: number;
+  topicScores: { topic: string; total: number; correct: number }[];
+  weakTopics: string[];
+  context?: string;
+}): Promise<WeaknessReport> {
+  const openai = getClient();
+  const topicLines = params.topicScores
+    .map(
+      (t) =>
+        `- ${t.topic}: ${t.correct}/${t.total} correct (${
+          t.total ? Math.round((t.correct / t.total) * 100) : 0
+        }%)`,
+    )
+    .join("\n");
+
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.5,
+    response_format: { type: "json_object" },
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a cloud certification coach analyzing a learner's exam attempt. " +
+          "Produce an honest, actionable weakness analysis. Respond ONLY with JSON. " +
+          "Do not use emojis.",
+      },
+      {
+        role: "user",
+        content: `Certification: ${params.certTitle} (${params.certCode})
+Score: ${params.scorePercent}% (passing score ${params.passingScore}%)
+Per-topic results:
+${topicLines}
+Weakest topics: ${params.weakTopics.join(", ") || "none flagged"}
+${params.context ? `\nReference material:\n${params.context}\n` : ""}
+Return JSON with this exact shape:
+{
+  "summary": "2-3 sentence overview of how the learner did and where to focus",
+  "recommendations": [
+    {
+      "type": "focus" | "revision" | "resource",
+      "title": "short actionable title",
+      "body": "2-3 sentences of concrete advice",
+      "topics": ["related topic names"],
+      "priority": 1
+    }
+  ]
+}
+Provide 2 to 4 recommendations. Give the most important weak area priority 1, then 2, 3, etc. Focus on the weakest topics first.`,
+      },
+    ],
+  });
+
+  const raw = completion.choices[0]?.message?.content ?? "{}";
+  const parsed = JSON.parse(raw) as WeaknessReport;
+  if (!parsed.summary || !Array.isArray(parsed.recommendations)) {
+    throw new Error("AI returned malformed weakness report");
+  }
+  return parsed;
+}
+
+export async function generateTopicSummary(params: {
+  certTitle: string;
+  certCode: string;
+  topic: string;
+  context?: string;
+}): Promise<string> {
+  const openai = getClient();
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.4,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a cloud certification tutor. Write a focused study summary for an " +
+          "exam topic. Use Markdown with a short intro paragraph followed by a bullet " +
+          "list of the key concepts a learner must know. Keep it under 200 words. Do " +
+          "not use emojis.",
+      },
+      {
+        role: "user",
+        content: `Write a study summary for the topic "${params.topic}" within the "${params.certTitle}" (${params.certCode}) certification exam.${
+          params.context ? `\n\nReference material to ground the summary:\n${params.context}` : ""
+        }`,
+      },
+    ],
+  });
+  return completion.choices[0]?.message?.content?.trim() ?? "";
+}
+
 export async function embedText(text: string): Promise<number[]> {
   const openai = getClient();
   const res = await openai.embeddings.create({

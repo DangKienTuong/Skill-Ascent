@@ -264,6 +264,66 @@ export interface TeamReadiness {
   averageReadiness?: number;
 }
 
+export interface Conversation {
+  id: number;
+  title: string;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationTitle?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateConversationInput {
+  certificationId?: number;
+  title?: string;
+}
+
+export interface Message {
+  id: number;
+  role: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface ConversationDetail {
+  conversation: Conversation;
+  messages: Message[];
+}
+
+export interface Recommendation {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  topics: string[];
+  priority: number;
+  status: string;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationTitle?: string | null;
+  /** @nullable */
+  certificationCode?: string | null;
+  /** @nullable */
+  sessionId?: number | null;
+  createdAt: string;
+}
+
+export interface WeaknessReport {
+  available: boolean;
+  /** @nullable */
+  summary?: string | null;
+  recommendations: Recommendation[];
+}
+
+export interface TopicSummary {
+  topic: string;
+  certificationId: number;
+  summary: string;
+}
+
 export type ListCertificationsParams = {
 provider?: string;
 level?: string;
@@ -280,5 +340,10 @@ limit?: number;
 export type ListExamSessionsParams = {
 certificationId?: number;
 status?: string;
+};
+
+export type GetTopicSummaryParams = {
+certificationId: number;
+topic: string;
 };
 

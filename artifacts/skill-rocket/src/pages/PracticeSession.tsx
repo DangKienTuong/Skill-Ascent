@@ -23,6 +23,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AnswerResult } from "@workspace/api-client-react";
+import CoachPanel from "@/components/CoachPanel";
+import { Bot } from "lucide-react";
 
 export default function PracticeSession({ params }: { params: { sessionId: string } }) {
   const sessionId = parseInt(params.sessionId);
@@ -34,6 +36,7 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
   const [results, setResults] = useState<Record<number, AnswerResult>>({});
   const [aiExplanations, setAiExplanations] = useState<Record<number, string>>({});
   const [isLoadingNext, setIsLoadingNext] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
   const explainRequested = useRef<Set<number>>(new Set());
   
   const { data: sessionData, isLoading, refetch } = useGetExamSession(sessionId, {
@@ -185,9 +188,18 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
           <h1 className="text-xl font-bold text-slate-900">{sessionData.session.certificationTitle}</h1>
           <p className="text-sm text-slate-500">Practice Session • Topic: {sessionData.session.topic || "All"}</p>
         </div>
-        <Button variant="ghost" className="text-slate-500" onClick={handleFinish}>
-          End Session
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="border-blue-200 text-blue-700 hover:bg-blue-50"
+            onClick={() => setCoachOpen(true)}
+          >
+            <Bot className="w-4 h-4 mr-2" /> Ask the Coach
+          </Button>
+          <Button variant="ghost" className="text-slate-500" onClick={handleFinish}>
+            End Session
+          </Button>
+        </div>
       </div>
 
       {/* Progress */}
@@ -333,6 +345,20 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
           </Button>
         )}
       </div>
+
+      <CoachPanel
+        open={coachOpen}
+        onOpenChange={setCoachOpen}
+        certificationId={sessionData.session.certificationId}
+        certificationTitle={sessionData.session.certificationTitle}
+        questionContext={
+          currentQuestion
+            ? `Topic: ${currentQuestion.topic}\nDifficulty: ${currentQuestion.difficulty}\nQuestion: ${currentQuestion.prompt}\nOptions:\n${currentQuestion.options
+                .map((o, i) => `${String.fromCharCode(65 + i)}. ${o.label}`)
+                .join("\n")}`
+            : undefined
+        }
+      />
     </div>
   );
 }

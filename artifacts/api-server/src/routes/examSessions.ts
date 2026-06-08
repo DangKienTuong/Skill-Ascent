@@ -15,6 +15,8 @@ import {
   serializeQuestionsInOrder,
   serializeQuestion,
 } from "../lib/serialize";
+import { ensureWeaknessReport } from "./ai";
+import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
@@ -596,6 +598,13 @@ router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
   }
 
   res.json(await buildSummary(updated, cert));
+
+  // Auto-generate an AI weakness report + study recommendations in the
+  // background. Fire-and-forget so submission stays fast; the report endpoint
+  // is idempotent and will also generate on demand if this has not finished.
+  void ensureWeaknessReport(updated.id).catch((err) =>
+    logger.warn({ err }, "background weakness report generation failed"),
+  );
 });
 
 router.get("/exam-sessions/:id/summary", requireAuth, async (req, res) => {

@@ -7,6 +7,10 @@ import {
   contentChunksTable,
   examSessionsTable,
   examAnswersTable,
+  aiConversationsTable,
+  aiMessagesTable,
+  recommendationsTable,
+  aiTopicSummariesTable,
 } from "./schema";
 
 type Difficulty = "Easy" | "Medium" | "Hard";
@@ -330,6 +334,12 @@ const CERTS: SeedCert[] = [az900, ai900, clfc02, saac03, gcdl, gace];
 
 async function main() {
   console.log("Clearing existing data...");
+  // Coach tables reference certifications and exam sessions via FK, so clear
+  // them before the data they depend on.
+  await db.delete(aiTopicSummariesTable);
+  await db.delete(recommendationsTable);
+  await db.delete(aiMessagesTable);
+  await db.delete(aiConversationsTable);
   await db.delete(examAnswersTable);
   await db.delete(examSessionsTable);
   await db.delete(contentChunksTable);
