@@ -15,7 +15,7 @@ import {
 } from "@workspace/db";
 import { and, eq, desc, sql } from "drizzle-orm";
 import { requireAuth, getUserId } from "../middlewares/auth";
-import { runCode } from "../lib/codeRunner";
+import { runCode, isSupportedLanguage, SUPPORTED_LANGUAGES } from "../lib/codeRunner";
 import { validateLab } from "../lib/labValidator";
 
 const router: IRouter = Router();
@@ -273,6 +273,12 @@ router.post("/coding/run", requireAuth, async (req, res) => {
     typeof req.body?.language === "string"
       ? req.body.language
       : challenge.language;
+  if (!isSupportedLanguage(language)) {
+    res.status(400).json({
+      error: `Unsupported language: ${language}. Supported: ${SUPPORTED_LANGUAGES.join(", ")}.`,
+    });
+    return;
+  }
   // "Run" only exercises the visible test cases.
   const outcome = await runCode(language, code, publicTestCases(challenge));
   res.json(outcome);
@@ -296,6 +302,12 @@ router.post("/coding/challenges/:id/submit", requireAuth, async (req, res) => {
     typeof req.body?.language === "string"
       ? req.body.language
       : challenge.language;
+  if (!isSupportedLanguage(language)) {
+    res.status(400).json({
+      error: `Unsupported language: ${language}. Supported: ${SUPPORTED_LANGUAGES.join(", ")}.`,
+    });
+    return;
+  }
   // Submission runs the full hidden + visible suite.
   const outcome = await runCode(language, code, challenge.testCases ?? []);
 

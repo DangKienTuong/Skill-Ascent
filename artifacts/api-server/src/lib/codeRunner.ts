@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,7 +16,56 @@ const PRLIMIT_FLAGS = ["--cpu=10", "--fsize=10485760", "--nofile=256"];
 const PRLIMIT_BIN = "/usr/bin/prlimit";
 const HAS_PRLIMIT = existsSync(PRLIMIT_BIN);
 
+// Strongest isolation available without a container: run each submission in a
+// fresh user + network namespace via unprivileged unshare(1). The network
+// namespace has no interfaces (loopback down), which removes the data
+// exfiltration path entirely — the single biggest risk of running untrusted
+// code on a shared host. We probe once at startup because some hosts ship
+// unshare(1) but disable unprivileged user namespaces.
+const UNSHARE_BIN = "/usr/bin/unshare";
+const UNSHARE_FLAGS = ["--user", "--map-root-user", "--net"];
+function probeUnshare(): boolean {
+  if (!existsSync(UNSHARE_BIN)) return false;
+  try {
+    const r = spawnSync(UNSHARE_BIN, [...UNSHARE_FLAGS, "--", "true"], {
+      timeout: 4000,
+      stdio: "ignore",
+    });
+    return r.status === 0;
+  } catch {
+    return false;
+  }
+}
+const HAS_UNSHARE = probeUnshare();
+
+// Surface the active sandbox posture at startup so the security mode is
+// observable per environment. If unshare is unavailable, network isolation is
+// off and submitted code can reach the network — visible here for operators.
+// eslint-disable-next-line no-console
+console.log(
+  `[codeRunner] sandbox: netns(unshare)=${HAS_UNSHARE ? "on" : "OFF"} prlimit=${HAS_PRLIMIT ? "on" : "off"}`,
+);
+
 export type RunLanguage = "python" | "javascript";
+
+export const SUPPORTED_LANGUAGES: readonly RunLanguage[] = [
+  "python",
+  "javascript",
+];
+
+// Returns the canonical language, or null for anything we do not execute.
+// Callers must reject null rather than guessing a default — silently running,
+// say, Bash as Python is a correctness and trust bug.
+export function resolveLanguage(language: string): RunLanguage | null {
+  const l = language.trim().toLowerCase();
+  if (l === "js" || l === "javascript" || l === "node") return "javascript";
+  if (l === "py" || l === "python" || l === "python3") return "python";
+  return null;
+}
+
+export function isSupportedLanguage(language: string): boolean {
+  return resolveLanguage(language) !== null;
+}
 
 export interface RunOutcome {
   status: "passed" | "failed" | "error";
@@ -34,22 +83,25 @@ interface ProcResult {
   exitCode: number | null;
 }
 
-function normalizeLanguage(language: string): RunLanguage {
-  const l = language.toLowerCase();
-  if (l === "js" || l === "javascript" || l === "node") return "javascript";
-  // Bash/shell execution is intentionally not supported: running an
-  // unrestricted shell on the API host is an unacceptable RCE surface.
-  return "python";
-}
-
-// Wrap the interpreter invocation with prlimit so resource caps are enforced
-// by the kernel for the child and all of its descendants.
-function withLimits(
+// Wrap the interpreter invocation with the available isolation layers:
+// unshare (user + network namespace) on the outside, then prlimit (kernel
+// resource caps), then the interpreter itself. Each layer is applied only if
+// present/usable so the runner still works in constrained environments.
+function withSandbox(
   command: string,
   args: string[],
 ): { command: string; args: string[] } {
-  if (!HAS_PRLIMIT) return { command, args };
-  return { command: PRLIMIT_BIN, args: [...PRLIMIT_FLAGS, "--", command, ...args] };
+  let cmd = command;
+  let cmdArgs = args;
+  if (HAS_PRLIMIT) {
+    cmdArgs = [...PRLIMIT_FLAGS, "--", cmd, ...cmdArgs];
+    cmd = PRLIMIT_BIN;
+  }
+  if (HAS_UNSHARE) {
+    cmdArgs = [...UNSHARE_FLAGS, "--", cmd, ...cmdArgs];
+    cmd = UNSHARE_BIN;
+  }
+  return { command: cmd, args: cmdArgs };
 }
 
 function runProcess(
@@ -64,7 +116,7 @@ function runProcess(
     let timedOut = false;
     let settled = false;
 
-    const spawned = withLimits(command, args);
+    const spawned = withSandbox(command, args);
     const child = spawn(spawned.command, spawned.args, {
       stdio: ["pipe", "pipe", "pipe"],
       // Run in its own process group so a timeout can reap the whole tree,
@@ -218,7 +270,12 @@ export async function runCode(
   code: string,
   testCases: CodingTestCase[],
 ): Promise<RunOutcome> {
-  const lang = normalizeLanguage(language);
+  const lang = resolveLanguage(language);
+  if (lang === null) {
+    // Defense in depth: callers should reject unsupported languages with a
+    // 400 before reaching here, but never silently run them as a default.
+    throw new Error(`Unsupported language: ${language}`);
+  }
   const cases =
     testCases.length > 0
       ? testCases
