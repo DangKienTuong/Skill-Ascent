@@ -1,0 +1,1 @@
+- [Exam integrity invariants](exam-integrity.md) — certification mode must never leak correctness/answer keys via any endpoint until the session is submitted; completed sessions are immutable.

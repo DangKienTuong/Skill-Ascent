@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import { getAuth, clerkClient } from "@clerk/express";
 import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+
+const BOOTSTRAP_LOCK_KEY = 528471;
 
 const AVATAR_COLORS = [
   "#2563eb",
@@ -65,16 +67,25 @@ export async function requireAuth(
         // Clerk lookup failed; provision with minimal info.
       }
 
-      await db
-        .insert(usersTable)
-        .values({
-          id: userId,
-          email,
-          name,
-          role: "learner",
-          avatarColor: colorForId(userId),
-        })
-        .onConflictDoNothing();
+      // Serialize concurrent first-time provisioning so the "first user becomes
+      // manager" bootstrap cannot race into two managers.
+      await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(${BOOTSTRAP_LOCK_KEY})`);
+        const [{ count: userCount }] = await tx
+          .select({ count: sql<number>`count(*)::int` })
+          .from(usersTable);
+        const role = userCount === 0 ? "manager" : "learner";
+        await tx
+          .insert(usersTable)
+          .values({
+            id: userId,
+            email,
+            name,
+            role,
+            avatarColor: colorForId(userId),
+          })
+          .onConflictDoNothing();
+      });
     }
 
     res.locals.userId = userId;
@@ -82,4 +93,26 @@ export async function requireAuth(
   } catch (err) {
     next(err);
   }
+}
+
+export async function requireManager(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  const userId = res.locals.userId as string | undefined;
+  if (!userId) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  const [user] = await db
+    .select({ role: usersTable.role })
+    .from(usersTable)
+    .where(eq(usersTable.id, userId))
+    .limit(1);
+  if (!user || (user.role !== "manager" && user.role !== "admin")) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+  next();
 }

@@ -8,7 +8,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { and, eq, desc, inArray } from "drizzle-orm";
-import { requireAuth, getUserId } from "../middlewares/auth";
+import { requireAuth, requireManager, getUserId } from "../middlewares/auth";
 import { serializeCertification, serializeSession } from "../lib/serialize";
 
 const router: IRouter = Router();
@@ -120,7 +120,7 @@ router.get("/dashboard/summary", requireAuth, async (_req, res) => {
   });
 });
 
-router.get("/dashboard/team", requireAuth, async (_req, res) => {
+router.get("/dashboard/team", requireAuth, requireManager, async (_req, res) => {
   const certs = await db.select().from(certificationsTable);
   const certById = new Map(certs.map((c) => [c.id, c]));
 

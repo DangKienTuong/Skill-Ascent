@@ -636,6 +636,9 @@ importers:
       drizzle-zod:
         specifier: ^0.8.3
         version: 0.8.3(drizzle-orm@0.45.2(@types/pg@8.20.0)(pg@8.20.0))(zod@3.25.76)
+      openai:
+        specifier: ^6.42.0
+        version: 6.42.0(zod@3.25.76)
       pg:
         specifier: ^8.20.0
         version: 8.20.0

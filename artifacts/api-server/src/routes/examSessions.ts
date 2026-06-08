@@ -82,6 +82,10 @@ router.post("/exam-sessions", requireAuth, async (req, res) => {
     res.status(400).json({ error: "certificationId and mode are required" });
     return;
   }
+  if (mode !== "practice" && mode !== "certification") {
+    res.status(400).json({ error: "mode must be 'practice' or 'certification'" });
+    return;
+  }
 
   const [cert] = await db
     .select()
@@ -172,6 +176,10 @@ router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  if (session.status !== "in_progress") {
+    res.status(409).json({ error: "This session is no longer accepting answers" });
+    return;
+  }
   const questionId = Number(req.body?.questionId);
   const selectedOptionIds: number[] = Array.isArray(req.body?.selectedOptionIds)
     ? req.body.selectedOptionIds.map((n: unknown) => Number(n))
@@ -180,9 +188,26 @@ router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
     res.status(400).json({ error: "questionId is required" });
     return;
   }
+  if (!session.questionIds.includes(questionId)) {
+    res.status(400).json({ error: "Question is not part of this session" });
+    return;
+  }
 
-  const correctMap = await correctOptionMap([questionId]);
-  const correctOptionIds = correctMap.get(questionId) ?? [];
+  const options = await db
+    .select({
+      id: questionOptionsTable.id,
+      isCorrect: questionOptionsTable.isCorrect,
+    })
+    .from(questionOptionsTable)
+    .where(eq(questionOptionsTable.questionId, questionId));
+  const validOptionIds = new Set(options.map((o) => o.id));
+  if (selectedOptionIds.some((oid) => !validOptionIds.has(oid))) {
+    res
+      .status(400)
+      .json({ error: "Selected option does not belong to this question" });
+    return;
+  }
+  const correctOptionIds = options.filter((o) => o.isCorrect).map((o) => o.id);
   const isCorrect = sameSet(selectedOptionIds, correctOptionIds);
 
   const existing = await db
@@ -211,7 +236,8 @@ router.post("/exam-sessions/:id/answers", requireAuth, async (req, res) => {
   }
 
   if (session.mode === "certification") {
-    res.json({ isCorrect, correctOptionIds: [], explanation: null });
+    // Mock-exam mode: never reveal correctness or answers until submission.
+    res.json({ isCorrect: false, correctOptionIds: [], explanation: null });
     return;
   }
 
@@ -289,17 +315,24 @@ router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
     res.status(404).json({ error: "Not found" });
     return;
   }
+  if (session.status !== "in_progress") {
+    res.status(409).json({ error: "This session has already been submitted" });
+    return;
+  }
   const [cert] = await db
     .select()
     .from(certificationsTable)
     .where(eq(certificationsTable.id, session.certificationId))
     .limit(1);
 
+  const inSession = new Set(session.questionIds);
   const answers = await db
     .select()
     .from(examAnswersTable)
     .where(eq(examAnswersTable.sessionId, id));
-  const correctCount = answers.filter((a) => a.isCorrect).length;
+  const correctCount = answers.filter(
+    (a) => inSession.has(a.questionId) && a.isCorrect,
+  ).length;
   const total = session.totalQuestions || session.questionIds.length;
   const scorePercent = total ? Math.round((correctCount / total) * 100) : 0;
 
@@ -320,8 +353,18 @@ router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
       weakTopics: summaryForWeak.weakTopics,
       completedAt: new Date(),
     })
-    .where(eq(examSessionsTable.id, id))
+    .where(
+      and(
+        eq(examSessionsTable.id, id),
+        eq(examSessionsTable.status, "in_progress"),
+      ),
+    )
     .returning();
+
+  if (!updated) {
+    res.status(409).json({ error: "This session has already been submitted" });
+    return;
+  }
 
   res.json(await buildSummary(updated, cert));
 });
@@ -332,6 +375,12 @@ router.get("/exam-sessions/:id/summary", requireAuth, async (req, res) => {
   const session = await loadOwnedSession(userId, id);
   if (!session) {
     res.status(404).json({ error: "Not found" });
+    return;
+  }
+  if (session.mode === "certification" && session.status !== "completed") {
+    res.status(409).json({
+      error: "Summary is unavailable until the exam is submitted",
+    });
     return;
   }
   const [cert] = await db

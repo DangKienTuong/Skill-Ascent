@@ -5,7 +5,7 @@ import {
   useSubmitAnswer, 
   useSubmitExamSession,
   getGetExamSessionQueryKey,
-  useGenerateQuestion
+  useExplainQuestion
 } from "@workspace/api-client-react";
 import { 
   ArrowLeft,
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AnswerResult } from "@workspace/api-client-react/src/generated/api.schemas";
+import type { AnswerResult } from "@workspace/api-client-react";
 
 export default function PracticeSession({ params }: { params: { sessionId: string } }) {
   const sessionId = parseInt(params.sessionId);
@@ -31,6 +31,7 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
   const [results, setResults] = useState<Record<number, AnswerResult>>({});
+  const [aiExplanations, setAiExplanations] = useState<Record<number, string>>({});
   
   const { data: sessionData, isLoading, refetch } = useGetExamSession(sessionId, {
     query: {
@@ -41,7 +42,7 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
 
   const submitAnswer = useSubmitAnswer();
   const submitExam = useSubmitExamSession();
-  const generateQuestion = useGenerateQuestion();
+  const explainQuestion = useExplainQuestion();
 
   const questions = sessionData?.questions || [];
   const currentQuestion = questions[currentIndex];
@@ -86,6 +87,19 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
       setResults(prev => ({ ...prev, [currentQuestion.id]: result }));
     } catch (error) {
       console.error("Failed to submit answer:", error);
+    }
+  };
+
+  const handleExplainWithAi = async () => {
+    if (!currentQuestion || aiExplanations[currentQuestion.id]) return;
+    try {
+      const result = await explainQuestion.mutateAsync({
+        id: currentQuestion.id,
+        data: { selectedOptionIds: selectedOptions },
+      });
+      setAiExplanations(prev => ({ ...prev, [currentQuestion.id]: result.explanation }));
+    } catch (error) {
+      console.error("Failed to get AI explanation:", error);
     }
   };
 
@@ -228,6 +242,33 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
                   <div className="prose prose-sm max-w-none text-current opacity-90 leading-relaxed">
                     <p>{currentResult.explanation}</p>
                   </div>
+                )}
+
+                {aiExplanations[currentQuestion.id] ? (
+                  <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                    <div className="flex items-center gap-2 mb-2 text-blue-700">
+                      <Sparkles className="w-4 h-4" />
+                      <span className="text-xs font-bold uppercase tracking-wider">AI Explanation</span>
+                    </div>
+                    <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed whitespace-pre-line">
+                      <p>{aiExplanations[currentQuestion.id]}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-4 border-blue-300 text-blue-700 hover:bg-blue-50 font-semibold"
+                    disabled={explainQuestion.isPending}
+                    onClick={handleExplainWithAi}
+                  >
+                    {explainQuestion.isPending ? (
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-4 h-4 mr-2" />
+                    )}
+                    Explain with AI
+                  </Button>
                 )}
               </div>
             </div>

@@ -4,9 +4,10 @@ import {
   certificationsTable,
   questionsTable,
   questionOptionsTable,
+  examSessionsTable,
 } from "@workspace/db";
 import { and, eq, sql, asc } from "drizzle-orm";
-import { requireAuth } from "../middlewares/auth";
+import { requireAuth, getUserId } from "../middlewares/auth";
 import {
   serializeQuestion,
   loadQuestionsWithOptions,
@@ -115,6 +116,26 @@ router.post("/questions/:id/explain", requireAuth, async (req, res) => {
     .limit(1);
   if (!question) {
     res.status(404).json({ error: "Not found" });
+    return;
+  }
+
+  // Exam integrity: never reveal explanations for a question that belongs to one
+  // of the requesting user's in-progress certification sessions.
+  const userId = getUserId(res);
+  const activeCertSessions = await db
+    .select({ questionIds: examSessionsTable.questionIds })
+    .from(examSessionsTable)
+    .where(
+      and(
+        eq(examSessionsTable.userId, userId),
+        eq(examSessionsTable.mode, "certification"),
+        eq(examSessionsTable.status, "in_progress"),
+      ),
+    );
+  if (activeCertSessions.some((s) => s.questionIds.includes(id))) {
+    res
+      .status(409)
+      .json({ error: "Explanations are unavailable during an active exam" });
     return;
   }
 
