@@ -4,3 +4,4 @@
 - [Create-then-send stale id](coach-stale-conversation-id.md) — hooks bound to a just-set state id are stale within the same event handler; pass the fresh id explicitly.
 - [Orval hook signatures](orval-hook-signatures.md) — params-taking hooks are `useX(params|undefined, options)`; param-less hooks are `useX(options)`.
 - [CSV export & idempotency patterns](export-and-idempotency-patterns.md) — neutralize CSV formula injection; once-per-period jobs need a stored period-key column + DB unique index + upsert (doNothing/doUpdate) routed through one helper, not read-then-insert.
+- [Server-side code-runner sandbox](code-runner-sandbox.md) — redact hidden test outputs IN the runner (history endpoint leaks otherwise); timeouts must kill the process group (detached + kill(-pid)), not just the child.

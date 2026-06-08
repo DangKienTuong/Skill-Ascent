@@ -24,6 +24,12 @@ import type {
   AnswerResult,
   Certification,
   CertificationDetail,
+  CodeRunRequest,
+  CodeRunResult,
+  CodeSubmitRequest,
+  CodingChallengeDetail,
+  CodingChallengeSummary,
+  CodingSubmission,
   ContentChunk,
   ContentSearchInput,
   Conversation,
@@ -41,6 +47,10 @@ import type {
   GetLearningTeamParams,
   GetTopicSummaryParams,
   HealthStatus,
+  LabAttempt,
+  LabDetail,
+  LabSummary,
+  LabValidateRequest,
   LearningAnalytics,
   LearningInsight,
   LearningOverview,
@@ -49,7 +59,9 @@ import type {
   LearningSource,
   LearningTeamReadiness,
   ListCertificationsParams,
+  ListCodingChallengesParams,
   ListExamSessionsParams,
+  ListLabsParams,
   ListQuestionsParams,
   NextQuestionResult,
   ProgressSnapshot,
@@ -2800,4 +2812,695 @@ export const useRunLearningSnapshots = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRunLearningSnapshotsMutationOptions(options));
     }
+
+export const getListCodingChallengesUrl = (params?: ListCodingChallengesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/coding/challenges?${stringifiedParams}` : `/api/coding/challenges`
+}
+
+/**
+ * @summary List coding challenges with optional filters
+ */
+export const listCodingChallenges = async (params?: ListCodingChallengesParams, options?: RequestInit): Promise<CodingChallengeSummary[]> => {
+
+  return customFetch<CodingChallengeSummary[]>(getListCodingChallengesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCodingChallengesQueryKey = (params?: ListCodingChallengesParams,) => {
+    return [
+    `/api/coding/challenges`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCodingChallengesQueryOptions = <TData = Awaited<ReturnType<typeof listCodingChallenges>>, TError = ErrorType<unknown>>(params?: ListCodingChallengesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCodingChallenges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCodingChallengesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCodingChallenges>>> = ({ signal }) => listCodingChallenges(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCodingChallenges>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCodingChallengesQueryResult = NonNullable<Awaited<ReturnType<typeof listCodingChallenges>>>
+export type ListCodingChallengesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List coding challenges with optional filters
+ */
+
+export function useListCodingChallenges<TData = Awaited<ReturnType<typeof listCodingChallenges>>, TError = ErrorType<unknown>>(
+ params?: ListCodingChallengesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCodingChallenges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCodingChallengesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCodingChallengeUrl = (id: number,) => {
+
+
+
+
+  return `/api/coding/challenges/${id}`
+}
+
+/**
+ * @summary Get a coding challenge with public test cases
+ */
+export const getCodingChallenge = async (id: number, options?: RequestInit): Promise<CodingChallengeDetail> => {
+
+  return customFetch<CodingChallengeDetail>(getGetCodingChallengeUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCodingChallengeQueryKey = (id: number,) => {
+    return [
+    `/api/coding/challenges/${id}`
+    ] as const;
+    }
+
+
+export const getGetCodingChallengeQueryOptions = <TData = Awaited<ReturnType<typeof getCodingChallenge>>, TError = ErrorType<Error>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCodingChallenge>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCodingChallengeQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCodingChallenge>>> = ({ signal }) => getCodingChallenge(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCodingChallenge>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCodingChallengeQueryResult = NonNullable<Awaited<ReturnType<typeof getCodingChallenge>>>
+export type GetCodingChallengeQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a coding challenge with public test cases
+ */
+
+export function useGetCodingChallenge<TData = Awaited<ReturnType<typeof getCodingChallenge>>, TError = ErrorType<Error>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCodingChallenge>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCodingChallengeQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRunCodeUrl = () => {
+
+
+
+
+  return `/api/coding/run`
+}
+
+/**
+ * @summary Run code against a challenge's public test cases (no submission stored)
+ */
+export const runCode = async (codeRunRequest: CodeRunRequest, options?: RequestInit): Promise<CodeRunResult> => {
+
+  return customFetch<CodeRunResult>(getRunCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      codeRunRequest,)
+  }
+);}
+
+
+
+
+export const getRunCodeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runCode>>, TError,{data: BodyType<CodeRunRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof runCode>>, TError,{data: BodyType<CodeRunRequest>}, TContext> => {
+
+const mutationKey = ['runCode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof runCode>>, {data: BodyType<CodeRunRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  runCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RunCodeMutationResult = NonNullable<Awaited<ReturnType<typeof runCode>>>
+    export type RunCodeMutationBody = BodyType<CodeRunRequest>
+    export type RunCodeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Run code against a challenge's public test cases (no submission stored)
+ */
+export const useRunCode = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof runCode>>, TError,{data: BodyType<CodeRunRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof runCode>>,
+        TError,
+        {data: BodyType<CodeRunRequest>},
+        TContext
+      > => {
+      return useMutation(getRunCodeMutationOptions(options));
+    }
+
+export const getSubmitCodeUrl = (id: number,) => {
+
+
+
+
+  return `/api/coding/challenges/${id}/submit`
+}
+
+/**
+ * @summary Submit a solution; runs all tests and stores the submission
+ */
+export const submitCode = async (id: number,
+    codeSubmitRequest: CodeSubmitRequest, options?: RequestInit): Promise<CodingSubmission> => {
+
+  return customFetch<CodingSubmission>(getSubmitCodeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      codeSubmitRequest,)
+  }
+);}
+
+
+
+
+export const getSubmitCodeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCode>>, TError,{id: number;data: BodyType<CodeSubmitRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof submitCode>>, TError,{id: number;data: BodyType<CodeSubmitRequest>}, TContext> => {
+
+const mutationKey = ['submitCode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof submitCode>>, {id: number;data: BodyType<CodeSubmitRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  submitCode(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SubmitCodeMutationResult = NonNullable<Awaited<ReturnType<typeof submitCode>>>
+    export type SubmitCodeMutationBody = BodyType<CodeSubmitRequest>
+    export type SubmitCodeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Submit a solution; runs all tests and stores the submission
+ */
+export const useSubmitCode = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitCode>>, TError,{id: number;data: BodyType<CodeSubmitRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof submitCode>>,
+        TError,
+        {id: number;data: BodyType<CodeSubmitRequest>},
+        TContext
+      > => {
+      return useMutation(getSubmitCodeMutationOptions(options));
+    }
+
+export const getListCodingSubmissionsUrl = (id: number,) => {
+
+
+
+
+  return `/api/coding/challenges/${id}/submissions`
+}
+
+/**
+ * @summary Submission history for the current user on a challenge
+ */
+export const listCodingSubmissions = async (id: number, options?: RequestInit): Promise<CodingSubmission[]> => {
+
+  return customFetch<CodingSubmission[]>(getListCodingSubmissionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCodingSubmissionsQueryKey = (id: number,) => {
+    return [
+    `/api/coding/challenges/${id}/submissions`
+    ] as const;
+    }
+
+
+export const getListCodingSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listCodingSubmissions>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCodingSubmissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCodingSubmissionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCodingSubmissions>>> = ({ signal }) => listCodingSubmissions(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCodingSubmissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCodingSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listCodingSubmissions>>>
+export type ListCodingSubmissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Submission history for the current user on a challenge
+ */
+
+export function useListCodingSubmissions<TData = Awaited<ReturnType<typeof listCodingSubmissions>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCodingSubmissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCodingSubmissionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListLabsUrl = (params?: ListLabsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/labs?${stringifiedParams}` : `/api/labs`
+}
+
+/**
+ * @summary List lab simulations with optional filters
+ */
+export const listLabs = async (params?: ListLabsParams, options?: RequestInit): Promise<LabSummary[]> => {
+
+  return customFetch<LabSummary[]>(getListLabsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLabsQueryKey = (params?: ListLabsParams,) => {
+    return [
+    `/api/labs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListLabsQueryOptions = <TData = Awaited<ReturnType<typeof listLabs>>, TError = ErrorType<unknown>>(params?: ListLabsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLabs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLabsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLabs>>> = ({ signal }) => listLabs(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLabs>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLabsQueryResult = NonNullable<Awaited<ReturnType<typeof listLabs>>>
+export type ListLabsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List lab simulations with optional filters
+ */
+
+export function useListLabs<TData = Awaited<ReturnType<typeof listLabs>>, TError = ErrorType<unknown>>(
+ params?: ListLabsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLabs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLabsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetLabUrl = (id: number,) => {
+
+
+
+
+  return `/api/labs/${id}`
+}
+
+/**
+ * @summary Get a lab simulation with tasks and the user's last attempt
+ */
+export const getLab = async (id: number, options?: RequestInit): Promise<LabDetail> => {
+
+  return customFetch<LabDetail>(getGetLabUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLabQueryKey = (id: number,) => {
+    return [
+    `/api/labs/${id}`
+    ] as const;
+    }
+
+
+export const getGetLabQueryOptions = <TData = Awaited<ReturnType<typeof getLab>>, TError = ErrorType<Error>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLab>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLabQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLab>>> = ({ signal }) => getLab(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLab>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLabQueryResult = NonNullable<Awaited<ReturnType<typeof getLab>>>
+export type GetLabQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Get a lab simulation with tasks and the user's last attempt
+ */
+
+export function useGetLab<TData = Awaited<ReturnType<typeof getLab>>, TError = ErrorType<Error>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLab>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLabQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getValidateLabUrl = (id: number,) => {
+
+
+
+
+  return `/api/labs/${id}/validate`
+}
+
+/**
+ * @summary Validate a lab canvas against its tasks and store the attempt
+ */
+export const validateLab = async (id: number,
+    labValidateRequest: LabValidateRequest, options?: RequestInit): Promise<LabAttempt> => {
+
+  return customFetch<LabAttempt>(getValidateLabUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      labValidateRequest,)
+  }
+);}
+
+
+
+
+export const getValidateLabMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateLab>>, TError,{id: number;data: BodyType<LabValidateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof validateLab>>, TError,{id: number;data: BodyType<LabValidateRequest>}, TContext> => {
+
+const mutationKey = ['validateLab'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateLab>>, {id: number;data: BodyType<LabValidateRequest>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  validateLab(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateLabMutationResult = NonNullable<Awaited<ReturnType<typeof validateLab>>>
+    export type ValidateLabMutationBody = BodyType<LabValidateRequest>
+    export type ValidateLabMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Validate a lab canvas against its tasks and store the attempt
+ */
+export const useValidateLab = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateLab>>, TError,{id: number;data: BodyType<LabValidateRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof validateLab>>,
+        TError,
+        {id: number;data: BodyType<LabValidateRequest>},
+        TContext
+      > => {
+      return useMutation(getValidateLabMutationOptions(options));
+    }
+
+export const getListLabAttemptsUrl = (id: number,) => {
+
+
+
+
+  return `/api/labs/${id}/attempts`
+}
+
+/**
+ * @summary Attempt history for the current user on a lab
+ */
+export const listLabAttempts = async (id: number, options?: RequestInit): Promise<LabAttempt[]> => {
+
+  return customFetch<LabAttempt[]>(getListLabAttemptsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLabAttemptsQueryKey = (id: number,) => {
+    return [
+    `/api/labs/${id}/attempts`
+    ] as const;
+    }
+
+
+export const getListLabAttemptsQueryOptions = <TData = Awaited<ReturnType<typeof listLabAttempts>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLabAttempts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLabAttemptsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLabAttempts>>> = ({ signal }) => listLabAttempts(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLabAttempts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLabAttemptsQueryResult = NonNullable<Awaited<ReturnType<typeof listLabAttempts>>>
+export type ListLabAttemptsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Attempt history for the current user on a lab
+ */
+
+export function useListLabAttempts<TData = Awaited<ReturnType<typeof listLabAttempts>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLabAttempts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLabAttemptsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 

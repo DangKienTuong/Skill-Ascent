@@ -528,6 +528,217 @@ export interface LearningTeamReadiness {
   totalTracked: number;
 }
 
+export interface CodingTestCase {
+  name: string;
+  input: string;
+  expectedOutput: string;
+  hidden?: boolean;
+}
+
+export interface CodingTestResult {
+  name: string;
+  passed: boolean;
+  expectedOutput: string;
+  actualOutput: string;
+  runtimeMs: number;
+  /** @nullable */
+  error?: string | null;
+  hidden?: boolean;
+}
+
+export interface CodingChallengeSummary {
+  id: number;
+  slug: string;
+  title: string;
+  language: string;
+  difficulty: string;
+  /** @nullable */
+  topic: string | null;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationCode?: string | null;
+  /** @nullable */
+  accentColor?: string | null;
+  timeLimitSeconds?: number;
+  bestScore?: number;
+  solved?: boolean;
+  attemptCount?: number;
+}
+
+export interface CodingChallengeDetail {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  language: string;
+  difficulty: string;
+  /** @nullable */
+  topic?: string | null;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationCode?: string | null;
+  /** @nullable */
+  accentColor?: string | null;
+  starterCode: string;
+  examples: string[];
+  constraints: string[];
+  publicTestCases: CodingTestCase[];
+  hints: string[];
+  timeLimitSeconds: number;
+  totalTestCount: number;
+  bestScore?: number;
+  solved?: boolean;
+}
+
+export interface CodeRunRequest {
+  challengeId: number;
+  code: string;
+  language?: string;
+}
+
+export interface CodeRunResult {
+  status: string;
+  passedCount: number;
+  totalCount: number;
+  score: number;
+  runtimeMs: number;
+  results: CodingTestResult[];
+}
+
+export interface CodeSubmitRequest {
+  code: string;
+  language?: string;
+}
+
+export interface CodingSubmission {
+  id: number;
+  challengeId: number;
+  language: string;
+  code: string;
+  status: string;
+  score: number;
+  passedCount: number;
+  totalCount: number;
+  runtimeMs: number;
+  results: CodingTestResult[];
+  createdAt: string;
+}
+
+export interface LabRule {
+  type: string;
+  componentType?: string;
+  fromType?: string;
+  toType?: string;
+  count?: number;
+}
+
+export interface LabTask {
+  id: string;
+  title: string;
+  description: string;
+  /** @nullable */
+  hint?: string | null;
+  rules: LabRule[];
+}
+
+export interface LabSummary {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  provider: string;
+  difficulty: string;
+  goal: string;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationCode?: string | null;
+  /** @nullable */
+  accentColor?: string | null;
+  taskCount?: number;
+  bestScore?: number;
+  completed?: boolean;
+  attemptCount?: number;
+}
+
+export interface LabComponentSpec {
+  type: string;
+  label: string;
+  category: string;
+}
+
+export type LabCanvasNodePosition = {
+  x: number;
+  y: number;
+};
+
+export interface LabCanvasNode {
+  id: string;
+  type: string;
+  label?: string;
+  position: LabCanvasNodePosition;
+}
+
+export interface LabCanvasEdge {
+  id: string;
+  source: string;
+  target: string;
+}
+
+export interface LabCanvas {
+  nodes: LabCanvasNode[];
+  edges: LabCanvasEdge[];
+}
+
+export interface LabDetail {
+  id: number;
+  slug: string;
+  title: string;
+  description: string;
+  provider: string;
+  difficulty: string;
+  goal: string;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  certificationCode?: string | null;
+  /** @nullable */
+  accentColor?: string | null;
+  requiredComponents: string[];
+  tasks: LabTask[];
+  palette: LabComponentSpec[];
+  /** @nullable */
+  guideUrl?: string | null;
+  lastCanvas?: LabCanvas;
+  bestScore?: number;
+  completed?: boolean;
+}
+
+export interface LabValidateRequest {
+  canvas: LabCanvas;
+}
+
+export interface LabTaskResult {
+  taskId: string;
+  title: string;
+  passed: boolean;
+  feedback: string;
+}
+
+export interface LabAttempt {
+  id: number;
+  labId: number;
+  status: string;
+  score: number;
+  passedCount: number;
+  totalCount: number;
+  taskResults: LabTaskResult[];
+  canvas: LabCanvas;
+  createdAt: string;
+}
+
 export type ListCertificationsParams = {
 provider?: string;
 level?: string;
@@ -553,5 +764,17 @@ topic: string;
 
 export type GetLearningTeamParams = {
 certificationId?: number;
+};
+
+export type ListCodingChallengesParams = {
+certificationId?: number;
+difficulty?: string;
+language?: string;
+};
+
+export type ListLabsParams = {
+certificationId?: number;
+provider?: string;
+difficulty?: string;
 };
 

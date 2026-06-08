@@ -20,6 +20,9 @@ import {
   ClipboardCheck,
   Activity,
   TrendingUp,
+  Code2,
+  Network,
+  ArrowRight,
 } from "lucide-react";
 import {
   Card,
@@ -195,6 +198,46 @@ function RoadmapTab({ certId }: { certId: number }) {
               );
             })}
           </div>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Hands-on Practice</CardTitle>
+            <CardDescription>
+              Reinforce theory with live coding and architecture labs for this
+              certification.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Link href={`/coding?certificationId=${certId}`}>
+              <button className="w-full flex items-center gap-3 rounded-lg border p-3 text-left hover:border-blue-300 hover:bg-blue-50/50 transition-colors group">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
+                  <Code2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    Coding Challenges
+                  </p>
+                  <p className="text-xs text-slate-500">Live sandbox</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-blue-600 transition-colors" />
+              </button>
+            </Link>
+            <Link href={`/labs?certificationId=${certId}`}>
+              <button className="w-full flex items-center gap-3 rounded-lg border p-3 text-left hover:border-blue-300 hover:bg-blue-50/50 transition-colors group">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center text-blue-600 shrink-0">
+                  <Network className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                    Lab Simulations
+                  </p>
+                  <p className="text-xs text-slate-500">Architecture canvas</p>
+                </div>
+                <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-blue-600 transition-colors" />
+              </button>
+            </Link>
+          </CardContent>
         </Card>
       </div>
 

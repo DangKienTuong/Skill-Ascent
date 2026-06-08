@@ -8,6 +8,7 @@ import contentRouter from "./content";
 import dashboardRouter from "./dashboard";
 import aiRouter from "./ai";
 import learningRouter from "./learning";
+import livePracticeRouter from "./livePractice";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(contentRouter);
 router.use(dashboardRouter);
 router.use(aiRouter);
 router.use(learningRouter);
+router.use(livePracticeRouter);
 
 export default router;

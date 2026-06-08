@@ -21,6 +21,10 @@ import JourneyDetail from "@/pages/JourneyDetail";
 import ExamSession from "@/pages/ExamSession";
 import Results from "@/pages/Results";
 import Library from "@/pages/Library";
+import Coding from "@/pages/Coding";
+import CodingChallenge from "@/pages/CodingChallenge";
+import Labs from "@/pages/Labs";
+import LabSimulation from "@/pages/LabSimulation";
 import Team from "@/pages/Team";
 import AppShell from "@/components/layout/AppShell";
 import NotFound from "@/pages/not-found";
@@ -254,6 +258,10 @@ function ClerkProviderWithRoutes() {
             <ProtectedRoute path="/exam/:sessionId" component={ExamSession} />
             <ProtectedRoute path="/results/:sessionId" component={Results} />
             <ProtectedRoute path="/library" component={Library} />
+            <ProtectedRoute path="/coding" component={Coding} />
+            <ProtectedRoute path="/coding/:id" component={CodingChallenge} />
+            <ProtectedRoute path="/labs" component={Labs} />
+            <ProtectedRoute path="/labs/:id" component={LabSimulation} />
             <ManagerRoute path="/team" component={Team} />
             <ProtectedRoute path="/profile/:rest*?" component={ProfilePage} />
 

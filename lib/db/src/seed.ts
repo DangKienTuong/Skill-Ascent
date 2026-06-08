@@ -15,7 +15,12 @@ import {
   learningPlanItemsTable,
   progressSnapshotsTable,
   learningInsightsTable,
+  codingChallengesTable,
+  codingSubmissionsTable,
+  labSimulationsTable,
+  labAttemptsTable,
 } from "./schema";
+import { CODING_CHALLENGES, LABS } from "./seedLivePractice";
 
 type Difficulty = "Easy" | "Medium" | "Hard";
 
@@ -338,6 +343,12 @@ const CERTS: SeedCert[] = [az900, ai900, clfc02, saac03, gcdl, gace];
 
 async function main() {
   console.log("Clearing existing data...");
+  // Live Practice tables reference certifications and users; submissions and
+  // attempts reference their parent challenge/lab, so clear those first.
+  await db.delete(codingSubmissionsTable);
+  await db.delete(labAttemptsTable);
+  await db.delete(codingChallengesTable);
+  await db.delete(labSimulationsTable);
   // Coach tables reference certifications and exam sessions via FK, so clear
   // them before the data they depend on.
   await db.delete(aiTopicSummariesTable);
@@ -390,6 +401,7 @@ async function main() {
 
   let totalQuestions = 0;
   let totalChunks = 0;
+  const certIdBySlug = new Map<string, number>();
 
   for (const cert of CERTS) {
     const [insertedCert] = await db
@@ -407,6 +419,7 @@ async function main() {
         accentColor: cert.accentColor,
       })
       .returning();
+    certIdBySlug.set(cert.slug, insertedCert.id);
 
     for (const q of cert.questions) {
       const [insertedQ] = await db
@@ -448,8 +461,43 @@ async function main() {
     }
   }
 
+  for (const c of CODING_CHALLENGES) {
+    await db.insert(codingChallengesTable).values({
+      certificationId: c.certSlug ? certIdBySlug.get(c.certSlug) ?? null : null,
+      slug: c.slug,
+      title: c.title,
+      description: c.description,
+      language: c.language,
+      difficulty: c.difficulty,
+      topic: c.topic,
+      starterCode: c.starterCode,
+      examples: c.examples,
+      constraints: c.constraints,
+      testCases: c.testCases,
+      hints: c.hints,
+      timeLimitSeconds: c.timeLimitSeconds,
+      orderIndex: c.orderIndex,
+    });
+  }
+
+  for (const l of LABS) {
+    await db.insert(labSimulationsTable).values({
+      certificationId: l.certSlug ? certIdBySlug.get(l.certSlug) ?? null : null,
+      slug: l.slug,
+      title: l.title,
+      description: l.description,
+      provider: l.provider,
+      difficulty: l.difficulty,
+      goal: l.goal,
+      requiredComponents: l.requiredComponents,
+      tasks: l.tasks,
+      guideUrl: l.guideUrl,
+      orderIndex: l.orderIndex,
+    });
+  }
+
   console.log(
-    `Seeded ${CERTS.length} certifications, ${totalQuestions} questions, ${totalChunks} content chunks.`,
+    `Seeded ${CERTS.length} certifications, ${totalQuestions} questions, ${totalChunks} content chunks, ${CODING_CHALLENGES.length} coding challenges, ${LABS.length} labs.`,
   );
   await pool.end();
 }

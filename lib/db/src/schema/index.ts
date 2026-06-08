@@ -14,3 +14,7 @@ export * from "./learningPlans";
 export * from "./learningPlanItems";
 export * from "./progressSnapshots";
 export * from "./learningInsights";
+export * from "./codingChallenges";
+export * from "./codingSubmissions";
+export * from "./labSimulations";
+export * from "./labAttempts";

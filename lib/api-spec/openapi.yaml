@@ -817,6 +817,229 @@ paths:
               schema:
                 $ref: "#/components/schemas/SnapshotRunResult"
 
+  /coding/challenges:
+    get:
+      operationId: listCodingChallenges
+      tags: [livePractice]
+      summary: List coding challenges with optional filters
+      parameters:
+        - name: certificationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: difficulty
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of coding challenges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CodingChallengeSummary"
+
+  /coding/challenges/{id}:
+    get:
+      operationId: getCodingChallenge
+      tags: [livePractice]
+      summary: Get a coding challenge with public test cases
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Coding challenge detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodingChallengeDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /coding/run:
+    post:
+      operationId: runCode
+      tags: [livePractice]
+      summary: Run code against a challenge's public test cases (no submission stored)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeRunRequest"
+      responses:
+        "200":
+          description: Run results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeRunResult"
+
+  /coding/challenges/{id}/submit:
+    post:
+      operationId: submitCode
+      tags: [livePractice]
+      summary: Submit a solution; runs all tests and stores the submission
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CodeSubmitRequest"
+      responses:
+        "200":
+          description: Submission result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodingSubmission"
+
+  /coding/challenges/{id}/submissions:
+    get:
+      operationId: listCodingSubmissions
+      tags: [livePractice]
+      summary: Submission history for the current user on a challenge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CodingSubmission"
+
+  /labs:
+    get:
+      operationId: listLabs
+      tags: [livePractice]
+      summary: List lab simulations with optional filters
+      parameters:
+        - name: certificationId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: provider
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: difficulty
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of lab simulations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabSummary"
+
+  /labs/{id}:
+    get:
+      operationId: getLab
+      tags: [livePractice]
+      summary: Get a lab simulation with tasks and the user's last attempt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lab detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /labs/{id}/validate:
+    post:
+      operationId: validateLab
+      tags: [livePractice]
+      summary: Validate a lab canvas against its tasks and store the attempt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LabValidateRequest"
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LabAttempt"
+
+  /labs/{id}/attempts:
+    get:
+      operationId: listLabAttempts
+      tags: [livePractice]
+      summary: Attempt history for the current user on a lab
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of attempts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LabAttempt"
+
 components:
   schemas:
     HealthStatus:
@@ -1811,3 +2034,394 @@ components:
           type: integer
         totalTracked:
           type: integer
+
+    CodingTestCase:
+      type: object
+      required: [name, input, expectedOutput]
+      properties:
+        name:
+          type: string
+        input:
+          type: string
+        expectedOutput:
+          type: string
+        hidden:
+          type: boolean
+
+    CodingTestResult:
+      type: object
+      required: [name, passed, expectedOutput, actualOutput, runtimeMs]
+      properties:
+        name:
+          type: string
+        passed:
+          type: boolean
+        expectedOutput:
+          type: string
+        actualOutput:
+          type: string
+        runtimeMs:
+          type: integer
+        error:
+          type: ["string", "null"]
+        hidden:
+          type: boolean
+
+    CodingChallengeSummary:
+      type: object
+      required: [id, slug, title, language, difficulty, topic]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+        language:
+          type: string
+        difficulty:
+          type: string
+        topic:
+          type: ["string", "null"]
+        certificationId:
+          type: ["integer", "null"]
+        certificationCode:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        timeLimitSeconds:
+          type: integer
+        bestScore:
+          type: integer
+        solved:
+          type: boolean
+        attemptCount:
+          type: integer
+
+    CodingChallengeDetail:
+      type: object
+      required: [id, slug, title, description, language, difficulty, starterCode, examples, constraints, publicTestCases, hints, timeLimitSeconds, totalTestCount]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        language:
+          type: string
+        difficulty:
+          type: string
+        topic:
+          type: ["string", "null"]
+        certificationId:
+          type: ["integer", "null"]
+        certificationCode:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        starterCode:
+          type: string
+        examples:
+          type: array
+          items:
+            type: string
+        constraints:
+          type: array
+          items:
+            type: string
+        publicTestCases:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodingTestCase"
+        hints:
+          type: array
+          items:
+            type: string
+        timeLimitSeconds:
+          type: integer
+        totalTestCount:
+          type: integer
+        bestScore:
+          type: integer
+        solved:
+          type: boolean
+
+    CodeRunRequest:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId:
+          type: integer
+        code:
+          type: string
+        language:
+          type: string
+
+    CodeRunResult:
+      type: object
+      required: [status, passedCount, totalCount, score, runtimeMs, results]
+      properties:
+        status:
+          type: string
+        passedCount:
+          type: integer
+        totalCount:
+          type: integer
+        score:
+          type: integer
+        runtimeMs:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodingTestResult"
+
+    CodeSubmitRequest:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+        language:
+          type: string
+
+    CodingSubmission:
+      type: object
+      required: [id, challengeId, language, code, status, score, passedCount, totalCount, runtimeMs, results, createdAt]
+      properties:
+        id:
+          type: integer
+        challengeId:
+          type: integer
+        language:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+        score:
+          type: integer
+        passedCount:
+          type: integer
+        totalCount:
+          type: integer
+        runtimeMs:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodingTestResult"
+        createdAt:
+          type: string
+
+    LabRule:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+        componentType:
+          type: string
+        fromType:
+          type: string
+        toType:
+          type: string
+        count:
+          type: integer
+
+    LabTask:
+      type: object
+      required: [id, title, description, rules]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        hint:
+          type: ["string", "null"]
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabRule"
+
+    LabSummary:
+      type: object
+      required: [id, slug, title, description, provider, difficulty, goal]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        provider:
+          type: string
+        difficulty:
+          type: string
+        goal:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        certificationCode:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        taskCount:
+          type: integer
+        bestScore:
+          type: integer
+        completed:
+          type: boolean
+        attemptCount:
+          type: integer
+
+    LabComponentSpec:
+      type: object
+      required: [type, label, category]
+      properties:
+        type:
+          type: string
+        label:
+          type: string
+        category:
+          type: string
+
+    LabDetail:
+      type: object
+      required: [id, slug, title, description, provider, difficulty, goal, requiredComponents, tasks, palette]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        provider:
+          type: string
+        difficulty:
+          type: string
+        goal:
+          type: string
+        certificationId:
+          type: ["integer", "null"]
+        certificationCode:
+          type: ["string", "null"]
+        accentColor:
+          type: ["string", "null"]
+        requiredComponents:
+          type: array
+          items:
+            type: string
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabTask"
+        palette:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabComponentSpec"
+        guideUrl:
+          type: ["string", "null"]
+        lastCanvas:
+          $ref: "#/components/schemas/LabCanvas"
+        bestScore:
+          type: integer
+        completed:
+          type: boolean
+
+    LabCanvasNode:
+      type: object
+      required: [id, type, position]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        label:
+          type: string
+        position:
+          type: object
+          required: [x, y]
+          properties:
+            x:
+              type: number
+            y:
+              type: number
+
+    LabCanvasEdge:
+      type: object
+      required: [id, source, target]
+      properties:
+        id:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+
+    LabCanvas:
+      type: object
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabCanvasNode"
+        edges:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabCanvasEdge"
+
+    LabValidateRequest:
+      type: object
+      required: [canvas]
+      properties:
+        canvas:
+          $ref: "#/components/schemas/LabCanvas"
+
+    LabTaskResult:
+      type: object
+      required: [taskId, title, passed, feedback]
+      properties:
+        taskId:
+          type: string
+        title:
+          type: string
+        passed:
+          type: boolean
+        feedback:
+          type: string
+
+    LabAttempt:
+      type: object
+      required: [id, labId, status, score, passedCount, totalCount, taskResults, canvas, createdAt]
+      properties:
+        id:
+          type: integer
+        labId:
+          type: integer
+        status:
+          type: string
+        score:
+          type: integer
+        passedCount:
+          type: integer
+        totalCount:
+          type: integer
+        taskResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/LabTaskResult"
+        canvas:
+          $ref: "#/components/schemas/LabCanvas"
+        createdAt:
+          type: string

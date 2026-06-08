@@ -1005,3 +1005,345 @@ export const RunLearningSnapshotsResponse = zod.object({
 })
 
 
+/**
+ * @summary List coding challenges with optional filters
+ */
+export const ListCodingChallengesQueryParams = zod.object({
+  "certificationId": zod.coerce.number().optional(),
+  "difficulty": zod.coerce.string().optional(),
+  "language": zod.coerce.string().optional()
+})
+
+export const ListCodingChallengesResponseItem = zod.object({
+  "id": zod.number(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "language": zod.string(),
+  "difficulty": zod.string(),
+  "topic": zod.string().nullable(),
+  "certificationId": zod.number().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "accentColor": zod.string().nullish(),
+  "timeLimitSeconds": zod.number().optional(),
+  "bestScore": zod.number().optional(),
+  "solved": zod.boolean().optional(),
+  "attemptCount": zod.number().optional()
+})
+export const ListCodingChallengesResponse = zod.array(ListCodingChallengesResponseItem)
+
+
+/**
+ * @summary Get a coding challenge with public test cases
+ */
+export const GetCodingChallengeParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetCodingChallengeResponse = zod.object({
+  "id": zod.number(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "language": zod.string(),
+  "difficulty": zod.string(),
+  "topic": zod.string().nullish(),
+  "certificationId": zod.number().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "accentColor": zod.string().nullish(),
+  "starterCode": zod.string(),
+  "examples": zod.array(zod.string()),
+  "constraints": zod.array(zod.string()),
+  "publicTestCases": zod.array(zod.object({
+  "name": zod.string(),
+  "input": zod.string(),
+  "expectedOutput": zod.string(),
+  "hidden": zod.boolean().optional()
+})),
+  "hints": zod.array(zod.string()),
+  "timeLimitSeconds": zod.number(),
+  "totalTestCount": zod.number(),
+  "bestScore": zod.number().optional(),
+  "solved": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Run code against a challenge's public test cases (no submission stored)
+ */
+export const RunCodeBody = zod.object({
+  "challengeId": zod.number(),
+  "code": zod.string(),
+  "language": zod.string().optional()
+})
+
+export const RunCodeResponse = zod.object({
+  "status": zod.string(),
+  "passedCount": zod.number(),
+  "totalCount": zod.number(),
+  "score": zod.number(),
+  "runtimeMs": zod.number(),
+  "results": zod.array(zod.object({
+  "name": zod.string(),
+  "passed": zod.boolean(),
+  "expectedOutput": zod.string(),
+  "actualOutput": zod.string(),
+  "runtimeMs": zod.number(),
+  "error": zod.string().nullish(),
+  "hidden": zod.boolean().optional()
+}))
+})
+
+
+/**
+ * @summary Submit a solution; runs all tests and stores the submission
+ */
+export const SubmitCodeParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const SubmitCodeBody = zod.object({
+  "code": zod.string(),
+  "language": zod.string().optional()
+})
+
+export const SubmitCodeResponse = zod.object({
+  "id": zod.number(),
+  "challengeId": zod.number(),
+  "language": zod.string(),
+  "code": zod.string(),
+  "status": zod.string(),
+  "score": zod.number(),
+  "passedCount": zod.number(),
+  "totalCount": zod.number(),
+  "runtimeMs": zod.number(),
+  "results": zod.array(zod.object({
+  "name": zod.string(),
+  "passed": zod.boolean(),
+  "expectedOutput": zod.string(),
+  "actualOutput": zod.string(),
+  "runtimeMs": zod.number(),
+  "error": zod.string().nullish(),
+  "hidden": zod.boolean().optional()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Submission history for the current user on a challenge
+ */
+export const ListCodingSubmissionsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListCodingSubmissionsResponseItem = zod.object({
+  "id": zod.number(),
+  "challengeId": zod.number(),
+  "language": zod.string(),
+  "code": zod.string(),
+  "status": zod.string(),
+  "score": zod.number(),
+  "passedCount": zod.number(),
+  "totalCount": zod.number(),
+  "runtimeMs": zod.number(),
+  "results": zod.array(zod.object({
+  "name": zod.string(),
+  "passed": zod.boolean(),
+  "expectedOutput": zod.string(),
+  "actualOutput": zod.string(),
+  "runtimeMs": zod.number(),
+  "error": zod.string().nullish(),
+  "hidden": zod.boolean().optional()
+})),
+  "createdAt": zod.string()
+})
+export const ListCodingSubmissionsResponse = zod.array(ListCodingSubmissionsResponseItem)
+
+
+/**
+ * @summary List lab simulations with optional filters
+ */
+export const ListLabsQueryParams = zod.object({
+  "certificationId": zod.coerce.number().optional(),
+  "provider": zod.coerce.string().optional(),
+  "difficulty": zod.coerce.string().optional()
+})
+
+export const ListLabsResponseItem = zod.object({
+  "id": zod.number(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "provider": zod.string(),
+  "difficulty": zod.string(),
+  "goal": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "accentColor": zod.string().nullish(),
+  "taskCount": zod.number().optional(),
+  "bestScore": zod.number().optional(),
+  "completed": zod.boolean().optional(),
+  "attemptCount": zod.number().optional()
+})
+export const ListLabsResponse = zod.array(ListLabsResponseItem)
+
+
+/**
+ * @summary Get a lab simulation with tasks and the user's last attempt
+ */
+export const GetLabParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetLabResponse = zod.object({
+  "id": zod.number(),
+  "slug": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "provider": zod.string(),
+  "difficulty": zod.string(),
+  "goal": zod.string(),
+  "certificationId": zod.number().nullish(),
+  "certificationCode": zod.string().nullish(),
+  "accentColor": zod.string().nullish(),
+  "requiredComponents": zod.array(zod.string()),
+  "tasks": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "hint": zod.string().nullish(),
+  "rules": zod.array(zod.object({
+  "type": zod.string(),
+  "componentType": zod.string().optional(),
+  "fromType": zod.string().optional(),
+  "toType": zod.string().optional(),
+  "count": zod.number().optional()
+}))
+})),
+  "palette": zod.array(zod.object({
+  "type": zod.string(),
+  "label": zod.string(),
+  "category": zod.string()
+})),
+  "guideUrl": zod.string().nullish(),
+  "lastCanvas": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string().optional(),
+  "position": zod.object({
+  "x": zod.number(),
+  "y": zod.number()
+})
+})),
+  "edges": zod.array(zod.object({
+  "id": zod.string(),
+  "source": zod.string(),
+  "target": zod.string()
+}))
+}).optional(),
+  "bestScore": zod.number().optional(),
+  "completed": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Validate a lab canvas against its tasks and store the attempt
+ */
+export const ValidateLabParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ValidateLabBody = zod.object({
+  "canvas": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string().optional(),
+  "position": zod.object({
+  "x": zod.number(),
+  "y": zod.number()
+})
+})),
+  "edges": zod.array(zod.object({
+  "id": zod.string(),
+  "source": zod.string(),
+  "target": zod.string()
+}))
+})
+})
+
+export const ValidateLabResponse = zod.object({
+  "id": zod.number(),
+  "labId": zod.number(),
+  "status": zod.string(),
+  "score": zod.number(),
+  "passedCount": zod.number(),
+  "totalCount": zod.number(),
+  "taskResults": zod.array(zod.object({
+  "taskId": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "feedback": zod.string()
+})),
+  "canvas": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string().optional(),
+  "position": zod.object({
+  "x": zod.number(),
+  "y": zod.number()
+})
+})),
+  "edges": zod.array(zod.object({
+  "id": zod.string(),
+  "source": zod.string(),
+  "target": zod.string()
+}))
+}),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Attempt history for the current user on a lab
+ */
+export const ListLabAttemptsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListLabAttemptsResponseItem = zod.object({
+  "id": zod.number(),
+  "labId": zod.number(),
+  "status": zod.string(),
+  "score": zod.number(),
+  "passedCount": zod.number(),
+  "totalCount": zod.number(),
+  "taskResults": zod.array(zod.object({
+  "taskId": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "feedback": zod.string()
+})),
+  "canvas": zod.object({
+  "nodes": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "label": zod.string().optional(),
+  "position": zod.object({
+  "x": zod.number(),
+  "y": zod.number()
+})
+})),
+  "edges": zod.array(zod.object({
+  "id": zod.string(),
+  "source": zod.string(),
+  "target": zod.string()
+}))
+}),
+  "createdAt": zod.string()
+})
+export const ListLabAttemptsResponse = zod.array(ListLabAttemptsResponseItem)
+
+
