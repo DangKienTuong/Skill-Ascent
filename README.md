@@ -44,20 +44,6 @@ TypeScript, Node.js, React, Vite, Express, PostgreSQL, Drizzle ORM, pgvector, Zo
 3. **Watch the per-source status** move from *processing* → *ready* (or *failed*, with an error you can act on). Once ready, the content is automatically chunked and embedded into the same store the AI coach and question generator draw from — no separate publishing step needed.
 4. Uploaded and linked content only affects what the AI can search and reference; it never changes or overwrites the core learner experience.
 
-### Test accounts
-
-Two ready-to-use accounts are provisioned so you can try both roles without signing up yourself:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Learner | `learner.test+clerk_test@example.com` | `SkillsRocket!Learner1` |
-| Manager | `manager.test+clerk_test@example.com` | `SkillsRocket!Manager1` |
-
-Sign in with either at `/sign-in`. Both use Clerk's official test-mode email convention (the `+clerk_test` part of the address) for this development environment — if you're ever asked for a verification code (e.g. a "new device" check), enter **`424242`**; it's a fixed test code that only works because this Clerk instance is running in development mode, not a real emailed code.
-
-- The **learner** account sees the standard practice/exam/coaching experience.
-- The **manager** account additionally sees the manager dashboard and the Content Sources page for uploading/linking study material.
-
 ### Running the project locally (for developers)
 
 ```bash
