@@ -209,6 +209,88 @@ export interface LearningSource {
   chunkCount?: number | null;
 }
 
+export interface UploadUrlRequest {
+  /**
+     * Original file name.
+     * @minLength 1
+     */
+  name: string;
+  /**
+     * File size in bytes.
+     * @minimum 1
+     */
+  size: number;
+  /**
+     * MIME type of the file (e.g. `application/pdf`).
+     * @minLength 1
+     */
+  contentType: string;
+}
+
+export interface UploadUrlResponse {
+  /** Presigned GCS URL for PUT upload. */
+  uploadURL: string;
+  /** Normalized object path (e.g. `/objects/uploads/uuid`). Store this in your database. */
+  objectPath: string;
+}
+
+export type ContentSourceProvider = typeof ContentSourceProvider[keyof typeof ContentSourceProvider];
+
+
+export const ContentSourceProvider = {
+  upload: 'upload',
+  link: 'link',
+  seed: 'seed',
+} as const;
+
+export type ContentSourceStatus = typeof ContentSourceStatus[keyof typeof ContentSourceStatus];
+
+
+export const ContentSourceStatus = {
+  processing: 'processing',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+export interface ContentSource {
+  id: number;
+  name: string;
+  provider: ContentSourceProvider;
+  /** @nullable */
+  url?: string | null;
+  /** @nullable */
+  objectPath?: string | null;
+  /** @nullable */
+  certificationId?: number | null;
+  /** @nullable */
+  topic?: string | null;
+  status: ContentSourceStatus;
+  /** @nullable */
+  error?: string | null;
+  chunkCount: number;
+  createdAt: string;
+}
+
+export type CreateContentSourceInputProvider = typeof CreateContentSourceInputProvider[keyof typeof CreateContentSourceInputProvider];
+
+
+export const CreateContentSourceInputProvider = {
+  upload: 'upload',
+  link: 'link',
+} as const;
+
+export interface CreateContentSourceInput {
+  /** @minLength 1 */
+  name: string;
+  provider: CreateContentSourceInputProvider;
+  /** Required when provider is "link" — the document URL to fetch. */
+  url?: string;
+  /** Required when provider is "upload" — the objectPath returned by the upload URL request. */
+  objectPath?: string;
+  certificationId?: number;
+  topic?: string;
+}
+
 export interface ContentSearchInput {
   query: string;
   certificationId?: number;

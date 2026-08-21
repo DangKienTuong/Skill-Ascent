@@ -26,6 +26,7 @@ import CodingChallenge from "@/pages/CodingChallenge";
 import Labs from "@/pages/Labs";
 import LabSimulation from "@/pages/LabSimulation";
 import Team from "@/pages/Team";
+import ContentSources from "@/pages/ContentSources";
 import AppShell from "@/components/layout/AppShell";
 import NotFound from "@/pages/not-found";
 
@@ -263,6 +264,7 @@ function ClerkProviderWithRoutes() {
             <ProtectedRoute path="/labs" component={Labs} />
             <ProtectedRoute path="/labs/:id" component={LabSimulation} />
             <ManagerRoute path="/team" component={Team} />
+            <ManagerRoute path="/content-sources" component={ContentSources} />
             <ProtectedRoute path="/profile/:rest*?" component={ProfilePage} />
 
             <Route component={NotFound} />

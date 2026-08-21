@@ -428,6 +428,90 @@ export const ListLearningSourcesResponse = zod.array(ListLearningSourcesResponse
 
 
 /**
+ * Returns a presigned GCS URL for direct upload. The client sends JSON
+metadata here, then uploads the file directly to the returned URL.
+
+ * @summary Request a presigned URL for file upload
+ */
+
+
+
+
+
+export const RequestUploadUrlBody = zod.object({
+  "name": zod.string().min(1).describe('Original file name.'),
+  "size": zod.number().min(1).describe('File size in bytes.'),
+  "contentType": zod.string().min(1).describe('MIME type of the file (e.g. `application\/pdf`).')
+})
+
+export const RequestUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().url().describe('Presigned GCS URL for PUT upload.'),
+  "objectPath": zod.string().describe('Normalized object path (e.g. `\/objects\/uploads\/uuid`). Store this in your database.')
+})
+
+
+/**
+ * @summary List all content sources with ingestion status (manager-only)
+ */
+export const ListContentSourcesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "provider": zod.enum(['upload', 'link', 'seed']),
+  "url": zod.string().nullish(),
+  "objectPath": zod.string().nullish(),
+  "certificationId": zod.number().nullish(),
+  "topic": zod.string().nullish(),
+  "status": zod.enum(['processing', 'ready', 'failed']),
+  "error": zod.string().nullish(),
+  "chunkCount": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+export const ListContentSourcesResponse = zod.array(ListContentSourcesResponseItem)
+
+
+/**
+ * Creates the source record and kicks off background text extraction,
+chunking, and embedding. Returns immediately with status "processing";
+poll GET /content-sources to see when it's ready. Manager-only.
+
+ * @summary Ingest a new content source (uploaded file or document link)
+ */
+
+
+
+export const CreateContentSourceBody = zod.object({
+  "name": zod.string().min(1),
+  "provider": zod.enum(['upload', 'link']),
+  "url": zod.string().optional().describe('Required when provider is \"link\" — the document URL to fetch.'),
+  "objectPath": zod.string().optional().describe('Required when provider is \"upload\" — the objectPath returned by the upload URL request.'),
+  "certificationId": zod.number().optional(),
+  "topic": zod.string().optional()
+})
+
+
+/**
+ * Unconditionally public — no authentication or ACL checks.
+Searches PUBLIC_OBJECT_SEARCH_PATHS for the given file path.
+
+ * @summary Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+ */
+export const GetPublicObjectParams = zod.object({
+  "filePath": zod.coerce.string().describe('Relative file path within the public search paths.')
+})
+
+
+/**
+ * Serves object entities uploaded via presigned URLs. Requires auth;
+used for manager-uploaded content-source files.
+
+ * @summary Serve an object entity from PRIVATE_OBJECT_DIR
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string().describe('Object path within the private object dir (e.g. `uploads\/some-uuid`).')
+})
+
+
+/**
  * @summary Semantic search over content chunks
  */
 export const SearchContentBody = zod.object({

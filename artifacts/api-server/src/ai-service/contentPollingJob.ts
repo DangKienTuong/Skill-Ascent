@@ -162,6 +162,20 @@ async function topUpQuestionBucket(
   const deficit = MIN_QUESTIONS_PER_BUCKET - count;
   if (deficit <= 0) return 0;
 
+  let context = "";
+  try {
+    context = await retrieveContext({
+      query: `${topic} ${cert.title}`,
+      certificationId: cert.id,
+      limit: 4,
+    });
+  } catch (err) {
+    logger.warn(
+      { err },
+      "content agent: RAG retrieval failed for question generation",
+    );
+  }
+
   let generated = 0;
   for (let i = 0; i < deficit; i++) {
     try {
@@ -170,6 +184,7 @@ async function topUpQuestionBucket(
         certCode: cert.code,
         topic,
         difficulty,
+        context,
       });
       const [question] = await db
         .insert(questionsTable)

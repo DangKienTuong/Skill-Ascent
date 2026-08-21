@@ -10,6 +10,8 @@ import aiRouter from "./ai";
 import learningRouter from "./learning";
 import livePracticeRouter from "./livePractice";
 import contentAgentRouter from "./contentAgent";
+import storageRouter from "./storage";
+import contentSourcesRouter from "./contentSources";
 
 const router: IRouter = Router();
 
@@ -24,5 +26,7 @@ router.use(aiRouter);
 router.use(learningRouter);
 router.use(livePracticeRouter);
 router.use(contentAgentRouter);
+router.use(storageRouter);
+router.use(contentSourcesRouter);
 
 export default router;

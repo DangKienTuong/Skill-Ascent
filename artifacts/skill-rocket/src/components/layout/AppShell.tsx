@@ -14,7 +14,8 @@ import {
   Bot,
   Map,
   Code2,
-  Network
+  Network,
+  UploadCloud
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -50,6 +51,9 @@ export default function AppShell({ children }: AppShellProps) {
     { name: "Lab Simulations", href: "/labs", icon: Network },
     { name: "Library", href: "/library", icon: BookOpen },
     ...(isManager ? [{ name: "Team Readiness", href: "/team", icon: Users }] : []),
+    ...(isManager
+      ? [{ name: "Content Sources", href: "/content-sources", icon: UploadCloud }]
+      : []),
     { name: "Profile", href: "/profile", icon: UserCircle },
   ];
 

@@ -18,3 +18,4 @@ export * from "./codingChallenges";
 export * from "./codingSubmissions";
 export * from "./labSimulations";
 export * from "./labAttempts";
+export * from "./pendingUploads";

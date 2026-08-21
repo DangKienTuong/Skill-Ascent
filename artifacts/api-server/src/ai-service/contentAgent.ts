@@ -28,6 +28,7 @@ export async function generateQuestion(params: {
   topic: string;
   difficulty: string;
   type?: string;
+  context?: string;
 }): Promise<GeneratedQuestion> {
   const openai = getClient();
   const wantMulti = params.type === "multi_select";
@@ -46,7 +47,11 @@ export async function generateQuestion(params: {
         role: "user",
         content: `Write one ${params.difficulty} difficulty ${
           wantMulti ? "multiple-response (select all that apply)" : "single-answer multiple-choice"
-        } question for the "${params.certTitle}" (${params.certCode}) certification exam, on the topic "${params.topic}".
+        } question for the "${params.certTitle}" (${params.certCode}) certification exam, on the topic "${params.topic}".${
+          params.context
+            ? `\n\nGround the question in this reference material where relevant:\n${params.context}`
+            : ""
+        }
 Return JSON with this exact shape:
 {
   "prompt": "the question text",

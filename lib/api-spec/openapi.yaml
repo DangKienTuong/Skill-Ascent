@@ -26,6 +26,10 @@ tags:
     description: Dashboards and analytics
   - name: learning
     description: Learning journey, roadmaps, analytics and readiness
+  - name: storage
+    description: Object storage upload and serving endpoints
+  - name: content-sources
+    description: Manager-only content ingestion (file uploads and document links) feeding the study library and the Content Agent
 paths:
   /healthz:
     get:
@@ -406,6 +410,154 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/LearningSource"
+
+  /storage/uploads/request-url:
+    post:
+      operationId: requestUploadUrl
+      tags: [storage]
+      summary: Request a presigned URL for file upload
+      description: |
+        Returns a presigned GCS URL for direct upload. The client sends JSON
+        metadata here, then uploads the file directly to the returned URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /content-sources:
+    get:
+      operationId: listContentSources
+      tags: [content-sources]
+      summary: List all content sources with ingestion status (manager-only)
+      responses:
+        "200":
+          description: Content sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentSource"
+    post:
+      operationId: createContentSource
+      tags: [content-sources]
+      summary: Ingest a new content source (uploaded file or document link)
+      description: |
+        Creates the source record and kicks off background text extraction,
+        chunking, and embedding. Returns immediately with status "processing";
+        poll GET /content-sources to see when it's ready. Manager-only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateContentSourceInput"
+      responses:
+        "201":
+          description: Source created, ingestion started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentSource"
+        "400":
+          description: Missing or invalid required fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /storage/public-objects/{filePath}:
+    get:
+      operationId: getPublicObject
+      tags: [storage]
+      summary: Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+      description: |
+        Unconditionally public — no authentication or ACL checks.
+        Searches PUBLIC_OBJECT_SEARCH_PATHS for the given file path.
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Relative file path within the public search paths.
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: File not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Failed to serve public object.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /storage/objects/{objectPath}:
+    get:
+      operationId: getStorageObject
+      tags: [storage]
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      description: |
+        Serves object entities uploaded via presigned URLs. Requires auth;
+        used for manager-uploaded content-source files.
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Object path within the private object dir (e.g. `uploads/some-uuid`).
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: Failed to serve object.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /content/search:
     post:
@@ -1437,6 +1589,86 @@ components:
           type: ["string", "null"]
         chunkCount:
           type: ["integer", "null"]
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Original file name.
+        size:
+          type: integer
+          minimum: 1
+          description: File size in bytes.
+        contentType:
+          type: string
+          minLength: 1
+          description: MIME type of the file (e.g. `application/pdf`).
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+          description: Presigned GCS URL for PUT upload.
+        objectPath:
+          type: string
+          description: Normalized object path (e.g. `/objects/uploads/uuid`). Store this in your database.
+
+    ContentSource:
+      type: object
+      required: [id, name, provider, status, chunkCount, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+          enum: [upload, link, seed]
+        url:
+          type: ["string", "null"]
+        objectPath:
+          type: ["string", "null"]
+        certificationId:
+          type: ["integer", "null"]
+        topic:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [processing, ready, failed]
+        error:
+          type: ["string", "null"]
+        chunkCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    CreateContentSourceInput:
+      type: object
+      required: [name, provider]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        provider:
+          type: string
+          enum: [upload, link]
+        url:
+          type: string
+          description: Required when provider is "link" — the document URL to fetch.
+        objectPath:
+          type: string
+          description: Required when provider is "upload" — the objectPath returned by the upload URL request.
+        certificationId:
+          type: integer
+        topic:
+          type: string
 
     ContentSearchInput:
       type: object

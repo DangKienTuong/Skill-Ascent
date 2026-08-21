@@ -29,6 +29,14 @@ async function buildAll() {
     // - use path traversal to read files (e.g. @google-cloud/secret-manager loads sibling .proto files)
     external: [
       "*.node",
+      // pdf-parse (via pdfjs-dist) resolves its worker script
+      // (pdf.worker.mjs) at a path relative to its own module file at
+      // runtime; bundling it into dist/index.mjs breaks that lookup
+      // ("Cannot find module '.../dist/pdf.worker.mjs'"). Externalizing
+      // keeps it loaded straight from node_modules, where the worker file
+      // sits next to it as published.
+      "pdf-parse",
+      "pdfjs-dist",
       "sharp",
       "better-sqlite3",
       "sqlite3",
