@@ -4,8 +4,11 @@ import {
   getGetLearningTeamQueryKey,
   useListCertifications,
   getListCertificationsQueryKey,
+  useRefreshCertificationContent,
+  useGetCertificationRefreshStatus,
+  getGetCertificationRefreshStatusQueryKey,
 } from "@workspace/api-client-react";
-import { Users, TrendingUp, Award, Search, Download } from "lucide-react";
+import { Users, TrendingUp, Award, Search, Download, Sparkles } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -35,6 +38,94 @@ const CSV_EXPORT_URL = `${import.meta.env.BASE_URL}api/learning/team/export.csv`
   /\/{2,}/g,
   "/",
 );
+
+// Manager-only trigger for the Content Agent's on-request refresh. Kicks off
+// a background job that tops up thin question buckets and fills in missing
+// topic summaries for the chosen certification — never a live, per-learner
+// AI call. Polls status while the job is running.
+function ContentAgentPanel({
+  certifications,
+}: {
+  certifications: { id: number; code: string; title: string }[];
+}) {
+  const [certId, setCertId] = useState<string>(
+    certifications[0] ? String(certifications[0].id) : "",
+  );
+  const selectedId = certId ? Number(certId) : undefined;
+
+  const { data: status, refetch } = useGetCertificationRefreshStatus(
+    selectedId ?? 0,
+    {
+      query: {
+        queryKey: getGetCertificationRefreshStatusQueryKey(selectedId ?? 0),
+        enabled: !!selectedId,
+        refetchInterval: (query) =>
+          query.state.data?.status === "running" ? 2000 : false,
+      },
+    },
+  );
+
+  const refresh = useRefreshCertificationContent({
+    mutation: {
+      onSuccess: () => refetch(),
+    },
+  });
+
+  if (certifications.length === 0) return null;
+
+  const isRunning = status?.status === "running";
+
+  return (
+    <Card className="shadow-sm mb-10">
+      <CardContent className="p-6">
+        <div className="flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-slate-900">Content Agent</p>
+              <p className="text-sm text-slate-500">
+                Tops up the question bank and topic summaries for a
+                certification. Runs on a daily schedule automatically, or
+                on request here.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Select value={certId} onValueChange={setCertId}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Certification" />
+              </SelectTrigger>
+              <SelectContent>
+                {certifications.map((cert) => (
+                  <SelectItem key={cert.id} value={String(cert.id)}>
+                    {cert.code}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              onClick={() => selectedId && refresh.mutate({ id: selectedId })}
+              disabled={!selectedId || isRunning || refresh.isPending}
+            >
+              {isRunning ? "Refreshing…" : "Refresh content"}
+            </Button>
+          </div>
+        </div>
+        {status && status.status !== "idle" && (
+          <p className="text-xs text-slate-500 mt-4">
+            {status.status === "running" &&
+              `Running… ${status.topicsProcessed} topic(s) processed so far.`}
+            {status.status === "done" &&
+              `Last run: ${status.topicsProcessed} topic(s) processed, ${status.questionsGenerated} question(s) and ${status.summariesGenerated} summary(ies) generated.`}
+            {status.status === "error" && `Last run failed: ${status.error}`}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Team() {
   const [certFilter, setCertFilter] = useState<string>("all");
@@ -161,6 +252,8 @@ export default function Team() {
           </CardContent>
         </Card>
       </div>
+
+      <ContentAgentPanel certifications={allCerts ?? []} />
 
       <Card className="shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">

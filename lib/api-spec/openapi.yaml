@@ -15,7 +15,9 @@ tags:
   - name: certifications
     description: Certification catalog
   - name: questions
-    description: Question bank and AI generation
+    description: Question bank (content authored by the Content Agent; explanations cached on first request)
+  - name: content-agent
+    description: Manager-triggered and scheduled Content Agent operations (question/topic content refresh)
   - name: exams
     description: Exam and practice sessions
   - name: content
@@ -144,54 +146,17 @@ paths:
                 items:
                   $ref: "#/components/schemas/Question"
 
-  /certifications/{id}/generate-question:
-    post:
-      operationId: generateQuestion
-      tags: [questions]
-      summary: AI-generate a new practice question
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GenerateQuestionInput"
-      responses:
-        "201":
-          description: The generated question
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Question"
-        "503":
-          description: AI not configured
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
   /questions/{id}/explain:
     post:
       operationId: explainQuestion
       tags: [questions]
-      summary: AI explanation for a question
+      summary: AI explanation for a question (generated once, then cached)
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: integer
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ExplainInput"
       responses:
         "200":
           description: The explanation
@@ -199,6 +164,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Explanation"
+
+  /certifications/{id}/refresh-content:
+    post:
+      operationId: refreshCertificationContent
+      tags: [content-agent]
+      summary: Manager-triggered on-request Content Agent refresh
+      description: >
+        Kicks off the Content Agent for this certification: tops up thin
+        question buckets and fills in any missing topic study summaries.
+        Runs in the background; poll with GET to see progress. Never called
+        from a learner-facing flow.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "202":
+          description: Refresh started (or already running)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentRefreshStatus"
+        "503":
+          description: AI not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: getCertificationRefreshStatus
+      tags: [content-agent]
+      summary: Current Content Agent refresh status for a certification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Current refresh status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentRefreshStatus"
 
   /exam-sessions:
     get:
@@ -1214,31 +1226,38 @@ components:
           items:
             $ref: "#/components/schemas/QuestionOption"
 
-    GenerateQuestionInput:
-      type: object
-      required: [topic, difficulty]
-      properties:
-        topic:
-          type: string
-        difficulty:
-          type: string
-        type:
-          type: string
-
-    ExplainInput:
-      type: object
-      properties:
-        selectedOptionIds:
-          type: array
-          items:
-            type: integer
-
     Explanation:
       type: object
       required: [explanation]
       properties:
         explanation:
           type: string
+
+    ContentRefreshStatus:
+      type: object
+      required:
+        - status
+        - topicsProcessed
+        - questionsGenerated
+        - summariesGenerated
+      properties:
+        status:
+          type: string
+          enum: [idle, running, done, error]
+        startedAt:
+          type: ["string", "null"]
+          format: date-time
+        finishedAt:
+          type: ["string", "null"]
+          format: date-time
+        topicsProcessed:
+          type: integer
+        questionsGenerated:
+          type: integer
+        summariesGenerated:
+          type: integer
+        error:
+          type: ["string", "null"]
 
     ExamSession:
       type: object
@@ -1645,14 +1664,17 @@ components:
 
     TopicSummary:
       type: object
-      required: [topic, certificationId, summary]
+      required: [topic, certificationId, summary, status]
       properties:
         topic:
           type: string
         certificationId:
           type: integer
         summary:
+          type: ["string", "null"]
+        status:
           type: string
+          enum: [ready, pending, unavailable]
 
     LearningPlanItem:
       type: object

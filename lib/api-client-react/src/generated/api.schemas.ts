@@ -112,18 +112,31 @@ export interface Question {
   options: QuestionOption[];
 }
 
-export interface GenerateQuestionInput {
-  topic: string;
-  difficulty: string;
-  type?: string;
-}
-
-export interface ExplainInput {
-  selectedOptionIds?: number[];
-}
-
 export interface Explanation {
   explanation: string;
+}
+
+export type ContentRefreshStatusStatus = typeof ContentRefreshStatusStatus[keyof typeof ContentRefreshStatusStatus];
+
+
+export const ContentRefreshStatusStatus = {
+  idle: 'idle',
+  running: 'running',
+  done: 'done',
+  error: 'error',
+} as const;
+
+export interface ContentRefreshStatus {
+  status: ContentRefreshStatusStatus;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  finishedAt?: string | null;
+  topicsProcessed: number;
+  questionsGenerated: number;
+  summariesGenerated: number;
+  /** @nullable */
+  error?: string | null;
 }
 
 export interface ExamSessionDetail {
@@ -318,10 +331,21 @@ export interface WeaknessReport {
   recommendations: Recommendation[];
 }
 
+export type TopicSummaryStatus = typeof TopicSummaryStatus[keyof typeof TopicSummaryStatus];
+
+
+export const TopicSummaryStatus = {
+  ready: 'ready',
+  pending: 'pending',
+  unavailable: 'unavailable',
+} as const;
+
 export interface TopicSummary {
   topic: string;
   certificationId: number;
-  summary: string;
+  /** @nullable */
+  summary: string | null;
+  status: TopicSummaryStatus;
 }
 
 export interface LearningPlanItem {

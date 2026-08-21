@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { runDailySnapshots } from "./routes/learning";
+import { runScheduledContentRefresh } from "./ai-service/contentPollingJob";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -35,4 +36,17 @@ app.listen(port, (err) => {
   };
   runSnapshots();
   setInterval(runSnapshots, DAY_MS);
+
+  // Content Agent scheduled sweep: tops up thin question buckets and fills in
+  // missing topic summaries once a day. Idempotent — each certification's run
+  // only ever generates what's missing, so repeated runs are safe. Managers
+  // can also trigger this on request per certification (see
+  // routes/contentAgent.ts).
+  const runContentRefresh = () => {
+    runScheduledContentRefresh()
+      .then((result) => logger.info(result, "Content Agent sweep completed"))
+      .catch((err) => logger.error({ err }, "Content Agent sweep failed"));
+  };
+  runContentRefresh();
+  setInterval(runContentRefresh, DAY_MS);
 });

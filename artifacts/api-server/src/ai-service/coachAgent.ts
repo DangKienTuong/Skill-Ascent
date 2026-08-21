@@ -1,111 +1,18 @@
-import OpenAI from "openai";
-import { logger } from "./logger";
-
-let client: OpenAI | null = null;
-
-export function aiEnabled(): boolean {
-  return !!process.env.OPENAI_API_KEY;
-}
-
-function getClient(): OpenAI {
-  if (!process.env.OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY is not configured");
-  }
-  if (!client) {
-    client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-  }
-  return client;
-}
-
-export interface GeneratedOption {
-  label: string;
-  isCorrect: boolean;
-}
-
-export interface GeneratedQuestion {
-  prompt: string;
-  type: "multiple_choice" | "multi_select";
-  options: GeneratedOption[];
-  explanation: string;
-}
-
-export async function generateQuestion(params: {
-  certTitle: string;
-  certCode: string;
-  topic: string;
-  difficulty: string;
-  type?: string;
-}): Promise<GeneratedQuestion> {
-  const openai = getClient();
-  const wantMulti = params.type === "multi_select";
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.8,
-    response_format: { type: "json_object" },
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are an expert author of IT certification exam questions. " +
-          "Write realistic, exam-grade questions. Respond ONLY with JSON.",
-      },
-      {
-        role: "user",
-        content: `Write one ${params.difficulty} difficulty ${
-          wantMulti ? "multiple-response (select all that apply)" : "single-answer multiple-choice"
-        } question for the "${params.certTitle}" (${params.certCode}) certification exam, on the topic "${params.topic}".
-Return JSON with this exact shape:
-{
-  "prompt": "the question text",
-  "type": "${wantMulti ? "multi_select" : "multiple_choice"}",
-  "options": [{ "label": "option text", "isCorrect": true|false }, ... 4 options],
-  "explanation": "a concise explanation of why the correct answer(s) are right"
-}
-${wantMulti ? "Mark two or more options as correct." : "Exactly one option must be correct."}`,
-      },
-    ],
-  });
-
-  const raw = completion.choices[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(raw) as GeneratedQuestion;
-  if (!parsed.prompt || !Array.isArray(parsed.options)) {
-    throw new Error("AI returned malformed question");
-  }
-  parsed.type = wantMulti ? "multi_select" : "multiple_choice";
-  return parsed;
-}
-
-export async function explainQuestion(params: {
-  prompt: string;
-  options: { label: string; isCorrect: boolean }[];
-  selectedLabels: string[];
-}): Promise<string> {
-  const openai = getClient();
-  const correct = params.options
-    .filter((o) => o.isCorrect)
-    .map((o) => o.label)
-    .join("; ");
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.4,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are a patient certification tutor. Explain clearly and concisely in 2-4 sentences.",
-      },
-      {
-        role: "user",
-        content: `Question: ${params.prompt}
-Options: ${params.options.map((o) => o.label).join(" | ")}
-Correct answer(s): ${correct}
-The learner selected: ${params.selectedLabels.join("; ") || "(nothing)"}
-Explain why the correct answer is right and, if the learner was wrong, why their choice is not.`,
-      },
-    ],
-  });
-  return completion.choices[0]?.message?.content?.trim() ?? "";
-}
+// -----------------------------------------------------------------------------
+// Coaching Agent
+//
+// Everything here is either:
+//   (a) a direct user-action/input flow that waits for a live response
+//       (chat streaming, one-shot question hints), or
+//   (b) a "pure AI, always runs once" personalization flow triggered by a
+//       concrete event (an exam session finishing, a new study week starting)
+//       whose output is persisted immediately so it is never regenerated.
+//
+// Nothing in this file ever runs on a schedule and nothing here authors new
+// exam/practice content — that is the Content Agent's job (see
+// `contentAgent.ts` and `contentPollingJob.ts`).
+// -----------------------------------------------------------------------------
+import { getClient } from "./client";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -138,6 +45,8 @@ function buildCoachMessages(params: {
   return messages;
 }
 
+// User action/input: the learner is actively chatting and waiting for tokens
+// to stream back in real time.
 export async function* streamCoachReply(params: {
   history: ChatMessage[];
   context?: string;
@@ -155,6 +64,8 @@ export async function* streamCoachReply(params: {
   }
 }
 
+// User action/input: same as above without streaming (used where SSE isn't
+// available).
 export async function generateCoachReply(params: {
   history: ChatMessage[];
   context?: string;
@@ -164,6 +75,40 @@ export async function generateCoachReply(params: {
     model: "gpt-4o-mini",
     temperature: 0.5,
     messages: buildCoachMessages(params),
+  });
+  return completion.choices[0]?.message?.content?.trim() ?? "";
+}
+
+// User action/input, but the result is cached forever once generated: the
+// learner asks "why is this the answer" and the explanation never changes
+// after the first generation, so it is written back onto the question row by
+// the caller and never regenerated.
+export async function explainQuestion(params: {
+  prompt: string;
+  options: { label: string; isCorrect: boolean }[];
+}): Promise<string> {
+  const openai = getClient();
+  const correct = params.options
+    .filter((o) => o.isCorrect)
+    .map((o) => o.label)
+    .join("; ");
+  const completion = await openai.chat.completions.create({
+    model: "gpt-4o-mini",
+    temperature: 0.4,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are a patient certification tutor. Explain clearly and concisely in 2-4 sentences.",
+      },
+      {
+        role: "user",
+        content: `Question: ${params.prompt}
+Options: ${params.options.map((o) => o.label).join(" | ")}
+Correct answer(s): ${correct}
+Explain why the correct answer is right, and briefly why the other options are wrong. This explanation will be shown to every learner regardless of what they selected, so do not reference a specific learner's choice.`,
+      },
+    ],
   });
   return completion.choices[0]?.message?.content?.trim() ?? "";
 }
@@ -181,6 +126,9 @@ export interface WeaknessReport {
   recommendations: WeaknessRecommendation[];
 }
 
+// Pure AI, always runs exactly once: triggered right after an exam session
+// completes. The caller (`ensureWeaknessReport`) guards this so it is never
+// regenerated for the same session.
 export async function generateWeaknessReport(params: {
   certTitle: string;
   certCode: string;
@@ -246,42 +194,15 @@ Provide 2 to 4 recommendations. Give the most important weak area priority 1, th
   return parsed;
 }
 
-export async function generateTopicSummary(params: {
-  certTitle: string;
-  certCode: string;
-  topic: string;
-  context?: string;
-}): Promise<string> {
-  const openai = getClient();
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.4,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are a cloud certification tutor. Write a focused study summary for an " +
-          "exam topic. Use Markdown with a short intro paragraph followed by a bullet " +
-          "list of the key concepts a learner must know. Keep it under 200 words. Do " +
-          "not use emojis.",
-      },
-      {
-        role: "user",
-        content: `Write a study summary for the topic "${params.topic}" within the "${params.certTitle}" (${params.certCode}) certification exam.${
-          params.context ? `\n\nReference material to ground the summary:\n${params.context}` : ""
-        }`,
-      },
-    ],
-  });
-  return completion.choices[0]?.message?.content?.trim() ?? "";
-}
-
 export interface WeeklyInsight {
   title: string;
   body: string;
   trend: "up" | "down" | "flat";
 }
 
+// Pure AI, always runs exactly once per learner per ISO week: the caller
+// (`ensureWeeklyInsight`) keys generation off a unique (user, cert, week)
+// index so this never runs twice for the same week.
 export async function generateWeeklyInsight(params: {
   certTitle: string;
   certCode: string;
@@ -348,21 +269,4 @@ Return JSON with this exact shape:
   return parsed;
 }
 
-export async function embedText(text: string): Promise<number[]> {
-  const openai = getClient();
-  const res = await openai.embeddings.create({
-    model: "text-embedding-3-small",
-    input: text,
-  });
-  return res.data[0].embedding;
-}
-
-export async function tryEmbedText(text: string): Promise<number[] | null> {
-  if (!aiEnabled()) return null;
-  try {
-    return await embedText(text);
-  } catch (err) {
-    logger.warn({ err }, "embedding failed");
-    return null;
-  }
-}
+export { aiEnabled } from "./client";

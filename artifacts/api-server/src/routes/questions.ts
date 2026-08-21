@@ -1,18 +1,22 @@
 import { Router, type IRouter } from "express";
 import {
   db,
-  certificationsTable,
   questionsTable,
   questionOptionsTable,
   examSessionsTable,
 } from "@workspace/db";
-import { and, eq, sql, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { requireAuth, getUserId } from "../middlewares/auth";
 import {
   serializeQuestion,
   loadQuestionsWithOptions,
 } from "../lib/serialize";
-import { aiEnabled, generateQuestion, explainQuestion } from "../lib/ai";
+import { aiEnabled } from "../ai-service";
+import { explainQuestion } from "../ai-service/coachAgent";
+import {
+  withGenerationLock,
+  LOCK_NAMESPACE,
+} from "../ai-service/generationLock";
 
 const router: IRouter = Router();
 
@@ -40,72 +44,12 @@ router.get("/questions", requireAuth, async (req, res) => {
   );
 });
 
-router.post(
-  "/certifications/:id/generate-question",
-  requireAuth,
-  async (req, res) => {
-    if (!aiEnabled()) {
-      res.status(503).json({ error: "AI question generation is not configured" });
-      return;
-    }
-    const id = Number(req.params.id);
-    const { topic, difficulty, type } = req.body ?? {};
-    if (!topic || !difficulty) {
-      res.status(400).json({ error: "topic and difficulty are required" });
-      return;
-    }
-
-    const [cert] = await db
-      .select()
-      .from(certificationsTable)
-      .where(eq(certificationsTable.id, id))
-      .limit(1);
-    if (!cert) {
-      res.status(404).json({ error: "Not found" });
-      return;
-    }
-
-    try {
-      const generated = await generateQuestion({
-        certTitle: cert.title,
-        certCode: cert.code,
-        topic: String(topic),
-        difficulty: String(difficulty),
-        type: type ? String(type) : undefined,
-      });
-
-      const [question] = await db
-        .insert(questionsTable)
-        .values({
-          certificationId: id,
-          topic: String(topic),
-          difficulty: String(difficulty),
-          type: generated.type,
-          prompt: generated.prompt,
-          explanation: generated.explanation,
-          source: "ai",
-        })
-        .returning();
-
-      const optionRows = await db
-        .insert(questionOptionsTable)
-        .values(
-          generated.options.map((o, idx) => ({
-            questionId: question.id,
-            label: o.label,
-            isCorrect: o.isCorrect,
-            orderIndex: idx,
-          })),
-        )
-        .returning();
-
-      res.status(201).json(serializeQuestion(question, optionRows));
-    } catch (err) {
-      req.log.error({ err }, "generate-question failed");
-      res.status(502).json({ error: "Failed to generate question" });
-    }
-  },
-);
+// Note: live, per-request AI question generation used to live here
+// (`POST /certifications/:id/generate-question`). It has been retired from
+// the learner-facing flow — question authoring is now the Content Agent's
+// job, run on a schedule or via a manager-triggered refresh
+// (see `ai-service/contentPollingJob.ts` and `routes/contentAgent.ts`).
+// Learner requests only ever read questions already persisted by that job.
 
 router.post("/questions/:id/explain", requireAuth, async (req, res) => {
   const id = Number(req.params.id);
@@ -139,42 +83,86 @@ router.post("/questions/:id/explain", requireAuth, async (req, res) => {
     return;
   }
 
-  const options = await db
-    .select()
-    .from(questionOptionsTable)
-    .where(eq(questionOptionsTable.questionId, id))
-    .orderBy(asc(questionOptionsTable.orderIndex));
-
-  const selectedOptionIds: number[] = Array.isArray(req.body?.selectedOptionIds)
-    ? req.body.selectedOptionIds
-    : [];
+  // User action/input, but cached forever once generated: the explanation
+  // text is the same for every learner and every attempt, so once it exists
+  // on the question row we always serve that instead of calling AI again.
+  if (question.explanation) {
+    res.json({ explanation: question.explanation });
+    return;
+  }
 
   if (!aiEnabled()) {
     res.json({
-      explanation:
-        question.explanation ??
-        "An explanation is not available for this question yet.",
+      explanation: "An explanation is not available for this question yet.",
     });
     return;
   }
 
+  // Guard against two concurrent cold requests for the same question both
+  // calling the model: whoever wins the advisory lock generates and persists
+  // the explanation (only if it's still missing once the lock is held —
+  // another request may have finished first while we were waiting); everyone
+  // else just re-reads whatever ends up on the row. Failures inside the lock
+  // (model error, DB error) are caught here so they surface as a normal
+  // fallback response instead of a 500.
+  let generated: string | null = null;
   try {
-    const explanation = await explainQuestion({
-      prompt: question.prompt,
-      options: options.map((o) => ({ label: o.label, isCorrect: o.isCorrect })),
-      selectedLabels: options
-        .filter((o) => selectedOptionIds.includes(o.id))
-        .map((o) => o.label),
-    });
-    res.json({ explanation: explanation || question.explanation || "" });
+    generated = await withGenerationLock(
+      LOCK_NAMESPACE.QUESTION_EXPLANATION,
+      id,
+      async () => {
+        const [current] = await db
+          .select({ explanation: questionsTable.explanation })
+          .from(questionsTable)
+          .where(eq(questionsTable.id, id))
+          .limit(1);
+        if (current?.explanation) return current.explanation;
+
+        const options = await db
+          .select()
+          .from(questionOptionsTable)
+          .where(eq(questionOptionsTable.questionId, id))
+          .orderBy(asc(questionOptionsTable.orderIndex));
+
+        const explanation = await explainQuestion({
+          prompt: question.prompt,
+          options: options.map((o) => ({
+            label: o.label,
+            isCorrect: o.isCorrect,
+          })),
+        });
+        if (explanation) {
+          await db
+            .update(questionsTable)
+            .set({ explanation })
+            .where(eq(questionsTable.id, id));
+        }
+        return explanation;
+      },
+    );
   } catch (err) {
-    req.log.error({ err }, "explain failed");
-    res.json({
-      explanation:
-        question.explanation ??
-        "An explanation could not be generated right now.",
-    });
+    req.log.error({ err }, "explain generation failed");
   }
+
+  if (generated) {
+    res.json({ explanation: generated });
+    return;
+  }
+
+  // Either another request is already generating this (lock held elsewhere),
+  // generation failed inside the lock, or the model returned nothing. Re-read
+  // once in case a concurrent request finished in the meantime; otherwise
+  // report that it isn't ready yet.
+  const [latest] = await db
+    .select({ explanation: questionsTable.explanation })
+    .from(questionsTable)
+    .where(eq(questionsTable.id, id))
+    .limit(1);
+  res.json({
+    explanation:
+      latest?.explanation ??
+      "An explanation is being generated — please try again shortly.",
+  });
 });
 
 export default router;

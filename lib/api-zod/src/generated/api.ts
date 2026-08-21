@@ -130,32 +130,42 @@ export const ListQuestionsResponse = zod.array(ListQuestionsResponseItem)
 
 
 /**
- * @summary AI-generate a new practice question
- */
-export const GenerateQuestionParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const GenerateQuestionBody = zod.object({
-  "topic": zod.string(),
-  "difficulty": zod.string(),
-  "type": zod.string().optional()
-})
-
-
-/**
- * @summary AI explanation for a question
+ * @summary AI explanation for a question (generated once, then cached)
  */
 export const ExplainQuestionParams = zod.object({
   "id": zod.coerce.number()
 })
 
-export const ExplainQuestionBody = zod.object({
-  "selectedOptionIds": zod.array(zod.number()).optional()
-})
-
 export const ExplainQuestionResponse = zod.object({
   "explanation": zod.string()
+})
+
+
+/**
+ * Kicks off the Content Agent for this certification: tops up thin question buckets and fills in any missing topic study summaries. Runs in the background; poll with GET to see progress. Never called from a learner-facing flow.
+
+ * @summary Manager-triggered on-request Content Agent refresh
+ */
+export const RefreshCertificationContentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
+ * @summary Current Content Agent refresh status for a certification
+ */
+export const GetCertificationRefreshStatusParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetCertificationRefreshStatusResponse = zod.object({
+  "status": zod.enum(['idle', 'running', 'done', 'error']),
+  "startedAt": zod.coerce.date().nullish(),
+  "finishedAt": zod.coerce.date().nullish(),
+  "topicsProcessed": zod.number(),
+  "questionsGenerated": zod.number(),
+  "summariesGenerated": zod.number(),
+  "error": zod.string().nullish()
 })
 
 
@@ -651,7 +661,8 @@ export const GetTopicSummaryQueryParams = zod.object({
 export const GetTopicSummaryResponse = zod.object({
   "topic": zod.string(),
   "certificationId": zod.number(),
-  "summary": zod.string()
+  "summary": zod.string().nullable(),
+  "status": zod.enum(['ready', 'pending', 'unavailable'])
 })
 
 

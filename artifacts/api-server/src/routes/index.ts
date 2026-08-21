@@ -9,6 +9,7 @@ import dashboardRouter from "./dashboard";
 import aiRouter from "./ai";
 import learningRouter from "./learning";
 import livePracticeRouter from "./livePractice";
+import contentAgentRouter from "./contentAgent";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(dashboardRouter);
 router.use(aiRouter);
 router.use(learningRouter);
 router.use(livePracticeRouter);
+router.use(contentAgentRouter);
 
 export default router;

@@ -31,6 +31,7 @@ import type {
   CodingChallengeSummary,
   CodingSubmission,
   ContentChunk,
+  ContentRefreshStatus,
   ContentSearchInput,
   Conversation,
   ConversationDetail,
@@ -41,9 +42,7 @@ import type {
   ExamSessionDetail,
   ExamSessionInput,
   ExamSummary,
-  ExplainInput,
   Explanation,
-  GenerateQuestionInput,
   GetLearningTeamParams,
   GetTopicSummaryParams,
   HealthStatus,
@@ -489,78 +488,6 @@ export function useListQuestions<TData = Awaited<ReturnType<typeof listQuestions
 
 
 
-export const getGenerateQuestionUrl = (id: number,) => {
-
-
-
-
-  return `/api/certifications/${id}/generate-question`
-}
-
-/**
- * @summary AI-generate a new practice question
- */
-export const generateQuestion = async (id: number,
-    generateQuestionInput: GenerateQuestionInput, options?: RequestInit): Promise<Question> => {
-
-  return customFetch<Question>(getGenerateQuestionUrl(id),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      generateQuestionInput,)
-  }
-);}
-
-
-
-
-export const getGenerateQuestionMutationOptions = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateQuestion>>, TError,{id: number;data: BodyType<GenerateQuestionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof generateQuestion>>, TError,{id: number;data: BodyType<GenerateQuestionInput>}, TContext> => {
-
-const mutationKey = ['generateQuestion'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateQuestion>>, {id: number;data: BodyType<GenerateQuestionInput>}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  generateQuestion(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type GenerateQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof generateQuestion>>>
-    export type GenerateQuestionMutationBody = BodyType<GenerateQuestionInput>
-    export type GenerateQuestionMutationError = ErrorType<Error>
-
-    /**
- * @summary AI-generate a new practice question
- */
-export const useGenerateQuestion = <TError = ErrorType<Error>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateQuestion>>, TError,{id: number;data: BodyType<GenerateQuestionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof generateQuestion>>,
-        TError,
-        {id: number;data: BodyType<GenerateQuestionInput>},
-        TContext
-      > => {
-      return useMutation(getGenerateQuestionMutationOptions(options));
-    }
-
 export const getExplainQuestionUrl = (id: number,) => {
 
 
@@ -570,18 +497,16 @@ export const getExplainQuestionUrl = (id: number,) => {
 }
 
 /**
- * @summary AI explanation for a question
+ * @summary AI explanation for a question (generated once, then cached)
  */
-export const explainQuestion = async (id: number,
-    explainInput?: ExplainInput, options?: RequestInit): Promise<Explanation> => {
+export const explainQuestion = async (id: number, options?: RequestInit): Promise<Explanation> => {
 
   return customFetch<Explanation>(getExplainQuestionUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      explainInput,)
+    method: 'POST'
+
+
   }
 );}
 
@@ -589,8 +514,8 @@ export const explainQuestion = async (id: number,
 
 
 export const getExplainQuestionMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number;data?: BodyType<ExplainInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number;data?: BodyType<ExplainInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number}, TContext> => {
 
 const mutationKey = ['explainQuestion'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -602,10 +527,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof explainQuestion>>, {id: number;data?: BodyType<ExplainInput>}> = (props) => {
-          const {id,data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof explainQuestion>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
 
-          return  explainQuestion(id,data,requestOptions)
+          return  explainQuestion(id,requestOptions)
         }
 
 
@@ -616,22 +541,171 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type ExplainQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof explainQuestion>>>
-    export type ExplainQuestionMutationBody = BodyType<ExplainInput> | undefined
+
     export type ExplainQuestionMutationError = ErrorType<unknown>
 
     /**
- * @summary AI explanation for a question
+ * @summary AI explanation for a question (generated once, then cached)
  */
 export const useExplainQuestion = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number;data?: BodyType<ExplainInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof explainQuestion>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof explainQuestion>>,
         TError,
-        {id: number;data?: BodyType<ExplainInput>},
+        {id: number},
         TContext
       > => {
       return useMutation(getExplainQuestionMutationOptions(options));
     }
+
+export const getRefreshCertificationContentUrl = (id: number,) => {
+
+
+
+
+  return `/api/certifications/${id}/refresh-content`
+}
+
+/**
+ * Kicks off the Content Agent for this certification: tops up thin question buckets and fills in any missing topic study summaries. Runs in the background; poll with GET to see progress. Never called from a learner-facing flow.
+
+ * @summary Manager-triggered on-request Content Agent refresh
+ */
+export const refreshCertificationContent = async (id: number, options?: RequestInit): Promise<ContentRefreshStatus> => {
+
+  return customFetch<ContentRefreshStatus>(getRefreshCertificationContentUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRefreshCertificationContentMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshCertificationContent>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshCertificationContent>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['refreshCertificationContent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshCertificationContent>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  refreshCertificationContent(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshCertificationContentMutationResult = NonNullable<Awaited<ReturnType<typeof refreshCertificationContent>>>
+
+    export type RefreshCertificationContentMutationError = ErrorType<Error>
+
+    /**
+ * @summary Manager-triggered on-request Content Agent refresh
+ */
+export const useRefreshCertificationContent = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshCertificationContent>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshCertificationContent>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRefreshCertificationContentMutationOptions(options));
+    }
+
+export const getGetCertificationRefreshStatusUrl = (id: number,) => {
+
+
+
+
+  return `/api/certifications/${id}/refresh-content`
+}
+
+/**
+ * @summary Current Content Agent refresh status for a certification
+ */
+export const getCertificationRefreshStatus = async (id: number, options?: RequestInit): Promise<ContentRefreshStatus> => {
+
+  return customFetch<ContentRefreshStatus>(getGetCertificationRefreshStatusUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCertificationRefreshStatusQueryKey = (id: number,) => {
+    return [
+    `/api/certifications/${id}/refresh-content`
+    ] as const;
+    }
+
+
+export const getGetCertificationRefreshStatusQueryOptions = <TData = Awaited<ReturnType<typeof getCertificationRefreshStatus>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCertificationRefreshStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCertificationRefreshStatusQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCertificationRefreshStatus>>> = ({ signal }) => getCertificationRefreshStatus(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCertificationRefreshStatus>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCertificationRefreshStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getCertificationRefreshStatus>>>
+export type GetCertificationRefreshStatusQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Current Content Agent refresh status for a certification
+ */
+
+export function useGetCertificationRefreshStatus<TData = Awaited<ReturnType<typeof getCertificationRefreshStatus>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCertificationRefreshStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCertificationRefreshStatusQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListExamSessionsUrl = (params?: ListExamSessionsParams,) => {
   const normalizedParams = new URLSearchParams();

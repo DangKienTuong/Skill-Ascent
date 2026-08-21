@@ -31,7 +31,13 @@ export default function TopicSummaryCard({
       query: {
         enabled: requested,
         queryKey: getGetTopicSummaryQueryKey({ certificationId, topic }),
-        staleTime: Infinity,
+        // A "pending" response means the Content Agent was just asked to
+        // generate this summary in the background; poll briefly until it's
+        // ready instead of caching the empty result forever.
+        staleTime: (query) =>
+          query.state.data?.status === "pending" ? 0 : Infinity,
+        refetchInterval: (query) =>
+          query.state.data?.status === "pending" ? 3000 : false,
       },
     },
   );
@@ -65,16 +71,16 @@ export default function TopicSummaryCard({
               AI Topic Overview
             </span>
           </div>
-          {isLoading ? (
+          {isLoading || data?.status === "pending" ? (
             <div className="flex items-center gap-2 text-sm text-slate-500 py-2">
               <Loader2 className="w-4 h-4 animate-spin" />
-              Generating overview...
+              Preparing overview...
             </div>
-          ) : isError ? (
+          ) : isError || data?.status === "unavailable" ? (
             <p className="text-sm text-red-600">
               Could not load the overview. Please try again later.
             </p>
-          ) : data ? (
+          ) : data?.summary ? (
             <Markdown>{data.summary}</Markdown>
           ) : null}
         </div>

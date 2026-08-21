@@ -6,7 +6,7 @@ import {
 } from "@workspace/db";
 import { and, eq, ilike, or, sql, desc } from "drizzle-orm";
 import { requireAuth } from "../middlewares/auth";
-import { tryEmbedText } from "../lib/ai";
+import { tryEmbedText } from "../ai-service";
 
 const router: IRouter = Router();
 

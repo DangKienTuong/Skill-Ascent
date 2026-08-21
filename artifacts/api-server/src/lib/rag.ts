@@ -1,6 +1,6 @@
 import { db, contentChunksTable, learningSourcesTable } from "@workspace/db";
 import { and, eq, ilike, or, sql, desc } from "drizzle-orm";
-import { tryEmbedText } from "./ai";
+import { tryEmbedText } from "../ai-service";
 
 export interface RetrievedChunk {
   id: number;

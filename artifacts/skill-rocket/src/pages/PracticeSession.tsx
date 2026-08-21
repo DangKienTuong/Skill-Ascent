@@ -101,14 +101,13 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
     }
   };
 
-  const requestAiExplanation = async (questionId: number, selected: number[]) => {
+  // Explanations are authored once per question and cached on the server, so
+  // this is a plain per-question fetch (no per-selection payload needed).
+  const requestAiExplanation = async (questionId: number) => {
     if (aiExplanations[questionId] || explainRequested.current.has(questionId)) return;
     explainRequested.current.add(questionId);
     try {
-      const result = await explainQuestion.mutateAsync({
-        id: questionId,
-        data: { selectedOptionIds: selected },
-      });
+      const result = await explainQuestion.mutateAsync({ id: questionId });
       setAiExplanations(prev => ({ ...prev, [questionId]: result.explanation }));
     } catch (error) {
       explainRequested.current.delete(questionId);
@@ -116,11 +115,11 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
     }
   };
 
-  // Instant AI explanation: as soon as a practice answer is graded, fetch an
-  // AI-generated explanation for the current question automatically.
+  // Instant AI explanation: as soon as a practice answer is graded, fetch the
+  // cached (or first-time-generated) explanation for the current question.
   useEffect(() => {
     if (currentResult && currentQuestion && !aiExplanations[currentQuestion.id]) {
-      void requestAiExplanation(currentQuestion.id, selectedOptions);
+      void requestAiExplanation(currentQuestion.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentResult, currentQuestion?.id]);

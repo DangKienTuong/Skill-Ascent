@@ -5,9 +5,12 @@
  * Skills Rocket API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TopicSummaryStatus } from './topicSummaryStatus';
 
 export interface TopicSummary {
   topic: string;
   certificationId: number;
-  summary: string;
+  /** @nullable */
+  summary: string | null;
+  status: TopicSummaryStatus;
 }

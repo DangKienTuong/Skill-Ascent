@@ -25,7 +25,8 @@ import {
   type ReadinessSessionInput,
   type TopicAccuracy,
 } from "../lib/readiness";
-import { aiEnabled, generateWeeklyInsight } from "../lib/ai";
+import { aiEnabled } from "../ai-service";
+import { generateWeeklyInsight } from "../ai-service/coachAgent";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();

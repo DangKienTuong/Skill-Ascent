@@ -10,13 +10,13 @@ import {
 } from "@workspace/db";
 import { and, eq, desc, asc, sql } from "drizzle-orm";
 import { requireAuth, getUserId } from "../middlewares/auth";
+import { aiEnabled } from "../ai-service";
 import {
-  aiEnabled,
   streamCoachReply,
   generateWeaknessReport,
-  generateTopicSummary,
   type ChatMessage,
-} from "../lib/ai";
+} from "../ai-service/coachAgent";
+import { ensureTopicSummary } from "../ai-service/contentPollingJob";
 import { retrieveContext } from "../lib/rag";
 import { logger } from "../lib/logger";
 
@@ -410,7 +410,15 @@ router.get(
   },
 );
 
-// Topic summary (cached)
+// Read-only from the learner's perspective: this route never calls the
+// Content Agent inline. It only ever reads `ai_topic_summaries`, which is
+// populated exclusively by `ai-service/contentPollingJob.ts` (the scheduled
+// sweep or a manager-triggered refresh). On a cache miss we kick off that
+// same job in the background (fire-and-forget, after responding) so the
+// topic gets warmed for next time, guarded by its per-topic advisory lock so
+// concurrent learners hitting the same cold topic never cause more than one
+// generation. The response itself carries a `status` so the frontend can
+// show "not ready yet" instead of a fake wait.
 router.get("/ai/topic-summary", requireAuth, async (req, res) => {
   const certificationId = Number(req.query.certificationId);
   const topic = String(req.query.topic ?? "").trim();
@@ -442,41 +450,30 @@ router.get("/ai/topic-summary", requireAuth, async (req, res) => {
     )
     .limit(1);
   if (cached) {
-    res.json({ topic, certificationId, summary: cached.summary });
+    res.json({
+      topic,
+      certificationId,
+      summary: cached.summary,
+      status: "ready",
+    });
     return;
   }
 
   if (!aiEnabled()) {
-    res
-      .status(503)
-      .json({ error: "AI coach is not configured (missing OPENAI_API_KEY)" });
+    res.json({
+      topic,
+      certificationId,
+      summary: null,
+      status: "unavailable",
+    });
     return;
   }
 
-  let context = "";
-  try {
-    context = await retrieveContext({
-      query: `${topic} ${cert.title}`,
-      certificationId,
-      limit: 4,
-    });
-  } catch (err) {
-    logger.warn({ err }, "RAG retrieval failed for topic summary");
-  }
+  res.json({ topic, certificationId, summary: null, status: "pending" });
 
-  const summary = await generateTopicSummary({
-    certTitle: cert.title,
-    certCode: cert.code,
-    topic,
-    context,
-  });
-
-  await db
-    .insert(aiTopicSummariesTable)
-    .values({ certificationId, topic, summary })
-    .onConflictDoNothing();
-
-  res.json({ topic, certificationId, summary });
+  void ensureTopicSummary(cert, topic).catch((err) =>
+    logger.warn({ err, certificationId, topic }, "topic summary warm-up failed"),
+  );
 });
 
 // ---------------------------------------------------------------------------
