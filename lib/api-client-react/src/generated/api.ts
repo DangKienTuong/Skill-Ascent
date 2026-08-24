@@ -52,6 +52,7 @@ import type {
   LabDetail,
   LabSummary,
   LabValidateRequest,
+  LaunchPlanItemResult,
   LearningAnalytics,
   LearningInsight,
   LearningOverview,
@@ -2890,6 +2891,76 @@ export const useToggleLearningPlanItem = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getToggleLearningPlanItemMutationOptions(options));
+    }
+
+export const getLaunchLearningPlanItemUrl = (id: number,) => {
+
+
+
+
+  return `/api/learning/plan-items/${id}/launch`
+}
+
+/**
+ * @summary Launch or resume the exam session linked to a practice/mock-exam roadmap milestone, creating one if none is in progress
+ */
+export const launchLearningPlanItem = async (id: number, options?: RequestInit): Promise<LaunchPlanItemResult> => {
+
+  return customFetch<LaunchPlanItemResult>(getLaunchLearningPlanItemUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getLaunchLearningPlanItemMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof launchLearningPlanItem>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof launchLearningPlanItem>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['launchLearningPlanItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof launchLearningPlanItem>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  launchLearningPlanItem(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LaunchLearningPlanItemMutationResult = NonNullable<Awaited<ReturnType<typeof launchLearningPlanItem>>>
+
+    export type LaunchLearningPlanItemMutationError = ErrorType<Error>
+
+    /**
+ * @summary Launch or resume the exam session linked to a practice/mock-exam roadmap milestone, creating one if none is in progress
+ */
+export const useLaunchLearningPlanItem = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof launchLearningPlanItem>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof launchLearningPlanItem>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getLaunchLearningPlanItemMutationOptions(options));
     }
 
 export const getGetLearningAnalyticsUrl = (certificationId: number,) => {

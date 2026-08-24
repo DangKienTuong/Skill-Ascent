@@ -19,4 +19,8 @@ export interface LearningPlanItem {
   status: string;
   /** @nullable */
   completedAt?: string | null;
+  /** @nullable */
+  linkedSessionId?: number | null;
+  /** @nullable */
+  linkedSessionStatus?: string | null;
 }

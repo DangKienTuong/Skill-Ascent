@@ -818,7 +818,9 @@ export const GetLearningPlanResponse = zod.object({
   "orderIndex": zod.number(),
   "dueDate": zod.string().nullish(),
   "status": zod.string(),
-  "completedAt": zod.string().nullish()
+  "completedAt": zod.string().nullish(),
+  "linkedSessionId": zod.number().nullish(),
+  "linkedSessionStatus": zod.string().nullish()
 })),
   "readiness": zod.number(),
   "readinessBreakdown": zod.object({
@@ -872,7 +874,9 @@ export const UpdateLearningPlanResponse = zod.object({
   "orderIndex": zod.number(),
   "dueDate": zod.string().nullish(),
   "status": zod.string(),
-  "completedAt": zod.string().nullish()
+  "completedAt": zod.string().nullish(),
+  "linkedSessionId": zod.number().nullish(),
+  "linkedSessionStatus": zod.string().nullish()
 })),
   "readiness": zod.number(),
   "readinessBreakdown": zod.object({
@@ -922,7 +926,9 @@ export const UpsertLearningPlanResponse = zod.object({
   "orderIndex": zod.number(),
   "dueDate": zod.string().nullish(),
   "status": zod.string(),
-  "completedAt": zod.string().nullish()
+  "completedAt": zod.string().nullish(),
+  "linkedSessionId": zod.number().nullish(),
+  "linkedSessionStatus": zod.string().nullish()
 })),
   "readiness": zod.number(),
   "readinessBreakdown": zod.object({
@@ -958,7 +964,22 @@ export const ToggleLearningPlanItemResponse = zod.object({
   "orderIndex": zod.number(),
   "dueDate": zod.string().nullish(),
   "status": zod.string(),
-  "completedAt": zod.string().nullish()
+  "completedAt": zod.string().nullish(),
+  "linkedSessionId": zod.number().nullish(),
+  "linkedSessionStatus": zod.string().nullish()
+})
+
+
+/**
+ * @summary Launch or resume the exam session linked to a practice/mock-exam roadmap milestone, creating one if none is in progress
+ */
+export const LaunchLearningPlanItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const LaunchLearningPlanItemResponse = zod.object({
+  "sessionId": zod.number(),
+  "mode": zod.string()
 })
 
 

@@ -6,6 +6,7 @@ import {
   questionOptionsTable,
   examSessionsTable,
   examAnswersTable,
+  learningPlanItemsTable,
 } from "@workspace/db";
 import { and, eq, sql, inArray } from "drizzle-orm";
 import { requireAuth, getUserId } from "../middlewares/auth";
@@ -15,6 +16,7 @@ import {
   serializeQuestionsInOrder,
   serializeQuestion,
 } from "../lib/serialize";
+import { createExamSessionRecord } from "../lib/examSessionCreation";
 import { ensureWeaknessReport } from "./ai";
 import { recordProgressSnapshot, ensureWeeklyInsight } from "./learning";
 import { logger } from "../lib/logger";
@@ -85,108 +87,30 @@ router.post("/exam-sessions", requireAuth, async (req, res) => {
     res.status(400).json({ error: "certificationId and mode are required" });
     return;
   }
-  if (mode !== "practice" && mode !== "certification") {
-    res.status(400).json({ error: "mode must be 'practice' or 'certification'" });
+
+  const created = await createExamSessionRecord({
+    userId,
+    certificationId: Number(certificationId),
+    mode: String(mode),
+    topic: topic ? String(topic) : undefined,
+    difficulty: difficulty ? String(difficulty) : undefined,
+    questionCount: questionCount ? Number(questionCount) : undefined,
+  });
+  if (!created.ok) {
+    res.status(created.status).json({ error: created.error });
     return;
   }
 
   const [cert] = await db
     .select()
     .from(certificationsTable)
-    .where(eq(certificationsTable.id, Number(certificationId)))
+    .where(eq(certificationsTable.id, created.session.certificationId))
     .limit(1);
-  if (!cert) {
-    res.status(404).json({ error: "Certification not found" });
-    return;
-  }
 
-  // Adaptive practice: practice mode with no fixed difficulty selected. The
-  // session starts with a single question and grows one question at a time via
-  // the /next-question endpoint, with difficulty driven by recent performance.
-  const isAdaptive = mode === "practice" && !difficulty;
-
-  const baseConds = [eq(questionsTable.certificationId, Number(certificationId))];
-  if (topic) baseConds.push(eq(questionsTable.topic, String(topic)));
-
-  const target = questionCount ? Math.min(Number(questionCount), 50) : 10;
-
-  let questionIds: number[];
-  let totalQuestions: number;
-
-  if (isAdaptive) {
-    // Confirm a pool exists, then seed with one Medium question (fallback any).
-    const pool = await db
-      .select({ id: questionsTable.id })
-      .from(questionsTable)
-      .where(and(...baseConds))
-      .limit(1);
-    if (pool.length === 0) {
-      res
-        .status(400)
-        .json({ error: "No questions available for this selection" });
-      return;
-    }
-    const [first] = await db
-      .select({ id: questionsTable.id })
-      .from(questionsTable)
-      .where(and(...baseConds, eq(questionsTable.difficulty, "Medium")))
-      .orderBy(sql`random()`)
-      .limit(1);
-    let startId = first?.id;
-    if (startId == null) {
-      const [anyQ] = await db
-        .select({ id: questionsTable.id })
-        .from(questionsTable)
-        .where(and(...baseConds))
-        .orderBy(sql`random()`)
-        .limit(1);
-      startId = anyQ!.id;
-    }
-    questionIds = [startId];
-    totalQuestions = target;
-  } else {
-    const conds = [...baseConds];
-    if (difficulty)
-      conds.push(eq(questionsTable.difficulty, String(difficulty)));
-    const picked = await db
-      .select({ id: questionsTable.id })
-      .from(questionsTable)
-      .where(and(...conds))
-      .orderBy(sql`random()`)
-      .limit(
-        mode === "certification"
-          ? target
-          : Math.min(target, 50),
-      );
-
-    if (picked.length === 0) {
-      res
-        .status(400)
-        .json({ error: "No questions available for this selection" });
-      return;
-    }
-    questionIds = picked.map((p) => p.id);
-    totalQuestions = questionIds.length;
-  }
-
-  const [session] = await db
-    .insert(examSessionsTable)
-    .values({
-      userId,
-      certificationId: Number(certificationId),
-      mode: String(mode),
-      topic: topic ? String(topic) : null,
-      difficulty: difficulty ? String(difficulty) : null,
-      status: "in_progress",
-      questionIds,
-      totalQuestions,
-    })
-    .returning();
-
-  const map = await loadQuestionsWithOptions(questionIds);
+  const map = await loadQuestionsWithOptions(created.session.questionIds);
   res.status(201).json({
-    session: serializeSession(session, cert),
-    questions: serializeQuestionsInOrder(questionIds, map),
+    session: serializeSession(created.session, cert!),
+    questions: serializeQuestionsInOrder(created.session.questionIds, map),
   });
 });
 
@@ -597,6 +521,13 @@ router.post("/exam-sessions/:id/submit", requireAuth, async (req, res) => {
     res.status(409).json({ error: "This session has already been submitted" });
     return;
   }
+
+  // Auto-complete any roadmap milestone linked to this session, so manual
+  // and automatic completion stay consistent.
+  await db
+    .update(learningPlanItemsTable)
+    .set({ status: "completed", completedAt: new Date() })
+    .where(eq(learningPlanItemsTable.linkedSessionId, updated.id));
 
   res.json(await buildSummary(updated, cert));
 

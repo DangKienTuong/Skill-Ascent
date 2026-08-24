@@ -53,6 +53,7 @@ export * from './labSummary';
 export * from './labTask';
 export * from './labTaskResult';
 export * from './labValidateRequest';
+export * from './launchPlanItemResult';
 export * from './learningAnalytics';
 export * from './learningAnalyticsTotals';
 export * from './learningInsight';

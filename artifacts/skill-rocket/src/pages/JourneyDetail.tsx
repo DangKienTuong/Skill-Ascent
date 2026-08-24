@@ -7,8 +7,10 @@ import {
   getGetLearningAnalyticsQueryKey,
   useUpdateLearningPlan,
   useToggleLearningPlanItem,
+  useLaunchLearningPlanItem,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import {
   ArrowLeft,
   CalendarClock,
@@ -23,6 +25,8 @@ import {
   Code2,
   Network,
   ArrowRight,
+  PlayCircle,
+  Loader2,
 } from "lucide-react";
 import {
   Card,
@@ -73,12 +77,15 @@ function heatTone(accuracy: number) {
 function RoadmapTab({ certId }: { certId: number }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const { data: detail, isLoading } = useGetLearningPlan(certId, {
     query: { queryKey: getGetLearningPlanQueryKey(certId) },
   });
   const updatePlan = useUpdateLearningPlan();
   const toggleItem = useToggleLearningPlanItem();
+  const launchItem = useLaunchLearningPlanItem();
   const [dateEdit, setDateEdit] = useState<string | null>(null);
+  const [launchingId, setLaunchingId] = useState<number | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({
@@ -136,6 +143,25 @@ function RoadmapTab({ certId }: { certId: number }) {
     }
   };
 
+  const handleLaunch = async (id: number) => {
+    setLaunchingId(id);
+    try {
+      const result = await launchItem.mutateAsync({ id });
+      await invalidate();
+      setLocation(
+        `/${result.mode === "certification" ? "exam" : "practice"}/${result.sessionId}`,
+      );
+    } catch (err) {
+      toast({
+        title: "Could not start session",
+        description: err instanceof Error ? err.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLaunchingId(null);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 space-y-4">
@@ -161,17 +187,13 @@ function RoadmapTab({ certId }: { certId: number }) {
             {detail.items.map((item) => {
               const Icon = itemIcon[item.type] ?? Circle;
               const done = item.status === "completed";
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleToggle(item.id)}
-                  className="w-full flex items-center gap-4 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                >
-                  {done ? (
-                    <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
-                  ) : (
-                    <Circle className="w-5 h-5 text-slate-300 shrink-0" />
-                  )}
+              const isLaunchable =
+                item.type === "practice" || item.type === "mock_exam";
+              const isLaunching = launchingId === item.id;
+              const isResume = item.linkedSessionStatus === "in_progress";
+
+              const rowContent = (
+                <>
                   <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 shrink-0">
                     <Icon className="w-4 h-4" />
                   </div>
@@ -194,6 +216,65 @@ function RoadmapTab({ certId }: { certId: number }) {
                   <Badge variant="outline" className="text-[10px] capitalize">
                     {item.type.replace("_", " ")}
                   </Badge>
+                </>
+              );
+
+              if (isLaunchable) {
+                return (
+                  <div
+                    key={item.id}
+                    className="w-full flex items-center gap-4 p-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(item.id)}
+                      title={done ? "Mark incomplete" : "Mark complete"}
+                      className="shrink-0"
+                    >
+                      {done ? (
+                        <CheckCircle2 className="w-5 h-5 text-green-600" />
+                      ) : (
+                        <Circle className="w-5 h-5 text-slate-300 hover:text-slate-400" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLaunch(item.id)}
+                      disabled={isLaunching}
+                      className="flex items-center gap-4 flex-1 min-w-0 text-left disabled:opacity-60"
+                    >
+                      {rowContent}
+                    </button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleLaunch(item.id)}
+                      disabled={isLaunching}
+                      className="shrink-0 gap-1.5"
+                    >
+                      {isLaunching ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <PlayCircle className="w-3.5 h-3.5" />
+                      )}
+                      {isResume ? "Resume" : "Start"}
+                    </Button>
+                  </div>
+                );
+              }
+
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleToggle(item.id)}
+                  className="w-full flex items-center gap-4 p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                >
+                  {done ? (
+                    <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300 shrink-0" />
+                  )}
+                  {rowContent}
                 </button>
               );
             })}

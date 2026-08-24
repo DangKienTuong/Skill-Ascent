@@ -443,6 +443,15 @@ export interface LearningPlanItem {
   status: string;
   /** @nullable */
   completedAt?: string | null;
+  /** @nullable */
+  linkedSessionId?: number | null;
+  /** @nullable */
+  linkedSessionStatus?: string | null;
+}
+
+export interface LaunchPlanItemResult {
+  sessionId: number;
+  mode: string;
 }
 
 export interface LearningPlan {

@@ -894,6 +894,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /learning/plan-items/{id}/launch:
+    post:
+      operationId: launchLearningPlanItem
+      tags: [learning]
+      summary: Launch or resume the exam session linked to a practice/mock-exam roadmap milestone, creating one if none is in progress
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The session to navigate to
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LaunchPlanItemResult"
+        "400":
+          description: This milestone type has no launchable session, or no questions are available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /learning/analytics/{certificationId}:
     get:
       operationId: getLearningAnalytics
@@ -1930,6 +1961,19 @@ components:
           type: string
         completedAt:
           type: ["string", "null"]
+        linkedSessionId:
+          type: ["integer", "null"]
+        linkedSessionStatus:
+          type: ["string", "null"]
+
+    LaunchPlanItemResult:
+      type: object
+      required: [sessionId, mode]
+      properties:
+        sessionId:
+          type: integer
+        mode:
+          type: string
 
     LearningPlan:
       type: object

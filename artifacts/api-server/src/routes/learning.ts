@@ -28,6 +28,7 @@ import {
 import { aiEnabled } from "../ai-service";
 import { generateWeeklyInsight } from "../ai-service/coachAgent";
 import { logger } from "../lib/logger";
+import { createExamSessionRecord } from "../lib/examSessionCreation";
 
 const router: IRouter = Router();
 
@@ -55,7 +56,10 @@ export function isoWeekKey(date: Date): string {
 // Serializers
 // ---------------------------------------------------------------------------
 
-function serializePlanItem(item: LearningPlanItem) {
+function serializePlanItem(
+  item: LearningPlanItem,
+  linkedSessionStatus: string | null = null,
+) {
   return {
     id: item.id,
     planId: item.planId,
@@ -66,6 +70,8 @@ function serializePlanItem(item: LearningPlanItem) {
     dueDate: item.dueDate ? item.dueDate.toISOString() : null,
     status: item.status,
     completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+    linkedSessionId: item.linkedSessionId,
+    linkedSessionStatus,
   };
 }
 
@@ -213,6 +219,18 @@ async function buildPlanDetail(
     .where(eq(learningPlanItemsTable.planId, plan.id))
     .orderBy(asc(learningPlanItemsTable.orderIndex));
 
+  const linkedIds = items
+    .map((i) => i.linkedSessionId)
+    .filter((id): id is number => id != null);
+  const sessionStatusById = new Map<number, string>();
+  if (linkedIds.length > 0) {
+    const linkedSessions = await db
+      .select({ id: examSessionsTable.id, status: examSessionsTable.status })
+      .from(examSessionsTable)
+      .where(inArray(examSessionsTable.id, linkedIds));
+    for (const s of linkedSessions) sessionStatusById.set(s.id, s.status);
+  }
+
   const readiness = await getReadiness(userId, cert.id);
 
   const totalItems = items.length;
@@ -243,7 +261,14 @@ async function buildPlanDetail(
 
   return {
     plan: serializePlan(plan, cert),
-    items: items.map(serializePlanItem),
+    items: items.map((i) =>
+      serializePlanItem(
+        i,
+        i.linkedSessionId != null
+          ? sessionStatusById.get(i.linkedSessionId) ?? null
+          : null,
+      ),
+    ),
     readiness: readiness.readiness,
     readinessBreakdown: readiness.breakdown,
     weakTopics: readiness.weakTopics,
@@ -529,6 +554,92 @@ router.post(
       .returning();
 
     res.json(serializePlanItem(updated));
+  },
+);
+
+// Launch (or resume) the exam session behind a practice/mock-exam roadmap
+// milestone. Study/topic milestones have no launchable session.
+router.post(
+  "/learning/plan-items/:id/launch",
+  requireAuth,
+  async (req, res) => {
+    const userId = getUserId(res);
+    const id = Number(req.params.id);
+
+    const [row] = await db
+      .select({
+        item: learningPlanItemsTable,
+        planUserId: learningPlansTable.userId,
+        certificationId: learningPlansTable.certificationId,
+      })
+      .from(learningPlanItemsTable)
+      .innerJoin(
+        learningPlansTable,
+        eq(learningPlanItemsTable.planId, learningPlansTable.id),
+      )
+      .where(eq(learningPlanItemsTable.id, id))
+      .limit(1);
+    if (!row || row.planUserId !== userId) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    if (row.item.type !== "practice" && row.item.type !== "mock_exam") {
+      res
+        .status(400)
+        .json({ error: "This milestone type has no launchable session" });
+      return;
+    }
+
+    // Resume an in-progress linked session if one already exists.
+    if (row.item.linkedSessionId != null) {
+      const [existing] = await db
+        .select()
+        .from(examSessionsTable)
+        .where(eq(examSessionsTable.id, row.item.linkedSessionId))
+        .limit(1);
+      if (existing && existing.status === "in_progress") {
+        res.json({ sessionId: existing.id, mode: existing.mode });
+        return;
+      }
+    }
+
+    const [cert] = await db
+      .select()
+      .from(certificationsTable)
+      .where(eq(certificationsTable.id, row.certificationId))
+      .limit(1);
+    if (!cert) {
+      res.status(404).json({ error: "Certification not found" });
+      return;
+    }
+
+    const mode = row.item.type === "mock_exam" ? "certification" : "practice";
+    let questionCount = 10;
+    if (mode === "certification") {
+      const [{ count }] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(questionsTable)
+        .where(eq(questionsTable.certificationId, cert.id));
+      questionCount = count || 10;
+    }
+    const created = await createExamSessionRecord({
+      userId,
+      certificationId: cert.id,
+      mode,
+      topic: row.item.topic ?? undefined,
+      questionCount,
+    });
+    if (!created.ok) {
+      res.status(created.status).json({ error: created.error });
+      return;
+    }
+
+    await db
+      .update(learningPlanItemsTable)
+      .set({ linkedSessionId: created.session.id })
+      .where(eq(learningPlanItemsTable.id, id));
+
+    res.json({ sessionId: created.session.id, mode: created.session.mode });
   },
 );
 
