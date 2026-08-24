@@ -5,3 +5,4 @@
 - [Orval hook signatures](orval-hook-signatures.md) — params-taking hooks are `useX(params|undefined, options)`; param-less hooks are `useX(options)`.
 - [CSV export & idempotency patterns](export-and-idempotency-patterns.md) — neutralize CSV formula injection; once-per-period jobs need a stored period-key column + DB unique index + upsert (doNothing/doUpdate) routed through one helper, not read-then-insert.
 - [Server-side code-runner sandbox](code-runner-sandbox.md) — running untrusted code with no container: never allow shell; layer process-level hardening; redact hidden outputs in the runner; always verify seed challenges are solvable before shipping.
+- [Readiness score needs an activity fallback](readiness-baseline-scoring.md) — aggregate readiness must not depend solely on a learning-plan row existing; derive from session activity too, with a small baseline for unscored-but-started certs.

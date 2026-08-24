@@ -29,7 +29,10 @@ router.get("/certifications", requireAuth, async (req, res) => {
   const { provider, level, search } = req.query;
   const conds = [];
   if (provider) conds.push(eq(certificationsTable.provider, String(provider)));
-  if (level) conds.push(eq(certificationsTable.level, String(level)));
+  if (level)
+    conds.push(
+      ilike(certificationsTable.level, String(level)),
+    );
   if (search) {
     const term = `%${String(search)}%`;
     conds.push(

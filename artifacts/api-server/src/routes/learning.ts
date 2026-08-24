@@ -328,9 +328,37 @@ router.get("/learning/overview", requireAuth, async (_req, res) => {
     });
   }
 
-  const overallReadiness = summaries.length
+  // Readiness should reflect real activity even when the learner hasn't
+  // created a formal learning plan yet. Pull in any certification they have
+  // exam sessions for but no plan on, so practicing/taking exams alone is
+  // enough to move the overall number off 0%.
+  const planCertIds = new Set(summaries.map((s) => s.certificationId));
+  const allSessionCertIds = await db
+    .selectDistinct({ certificationId: examSessionsTable.certificationId })
+    .from(examSessionsTable)
+    .where(eq(examSessionsTable.userId, userId));
+  const extraCertIds = allSessionCertIds
+    .map((r) => r.certificationId)
+    .filter((cid) => certById.has(cid) && !planCertIds.has(cid));
+
+  const extraReadinessValues: number[] = [];
+  for (const cid of extraCertIds) {
+    const r = await getReadiness(userId, cid, now);
+    // A learner who has started sessions but has no scored attempt yet still
+    // has nonzero progress; give them a small baseline instead of a flat 0
+    // so "overall readiness" isn't stuck at 0% the moment they begin.
+    extraReadinessValues.push(r.readiness > 0 ? r.readiness : 10);
+  }
+
+  const allReadinessValues = [
+    ...summaries.map((s) => s.readiness),
+    ...extraReadinessValues,
+  ];
+
+  const overallReadiness = allReadinessValues.length
     ? Math.round(
-        summaries.reduce((a, s) => a + s.readiness, 0) / summaries.length,
+        allReadinessValues.reduce((a, v) => a + v, 0) /
+          allReadinessValues.length,
       )
     : 0;
 

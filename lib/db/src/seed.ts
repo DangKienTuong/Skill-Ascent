@@ -87,7 +87,7 @@ const az900: SeedCert = {
   title: "Azure Fundamentals",
   description:
     "Validate foundational knowledge of cloud concepts and core Microsoft Azure services, pricing, governance, and security.",
-  level: "Fundamentals",
+  level: "Beginner",
   topics: ["Cloud Concepts", "Core Azure Services", "Security & Governance", "Pricing & SLAs"],
   examDurationMinutes: 60,
   passingScore: 70,
@@ -131,7 +131,7 @@ const ai900: SeedCert = {
   title: "Azure AI Fundamentals",
   description:
     "Demonstrate foundational knowledge of machine learning and AI concepts and related Microsoft Azure services.",
-  level: "Fundamentals",
+  level: "Beginner",
   topics: ["AI Workloads", "Machine Learning", "Computer Vision", "Natural Language Processing"],
   examDurationMinutes: 60,
   passingScore: 70,
@@ -174,7 +174,7 @@ const clfc02: SeedCert = {
   title: "AWS Certified Cloud Practitioner",
   description:
     "Build foundational understanding of AWS Cloud concepts, services, security, architecture, pricing, and support.",
-  level: "Fundamentals",
+  level: "Beginner",
   topics: ["Cloud Concepts", "Security & Compliance", "Core Services", "Billing & Pricing"],
   examDurationMinutes: 90,
   passingScore: 70,
@@ -217,7 +217,7 @@ const saac03: SeedCert = {
   title: "AWS Solutions Architect Associate",
   description:
     "Design resilient, high-performing, secure, and cost-optimized architectures on AWS.",
-  level: "Associate",
+  level: "Intermediate",
   topics: ["Resilient Architecture", "High-Performing Architecture", "Secure Architecture", "Cost-Optimized Architecture"],
   examDurationMinutes: 130,
   passingScore: 72,
@@ -260,7 +260,7 @@ const gcdl: SeedCert = {
   title: "Cloud Digital Leader",
   description:
     "Understand the capabilities of Google Cloud core products and services and how they benefit organizations.",
-  level: "Fundamentals",
+  level: "Beginner",
   topics: ["Digital Transformation", "Infrastructure & Application Modernization", "Data & AI", "Security & Operations"],
   examDurationMinutes: 90,
   passingScore: 70,
@@ -303,7 +303,7 @@ const gace: SeedCert = {
   title: "Associate Cloud Engineer",
   description:
     "Deploy applications, monitor operations, and manage enterprise solutions on Google Cloud.",
-  level: "Associate",
+  level: "Intermediate",
   topics: ["Setting Up Environments", "Planning & Configuring", "Deploying & Implementing", "Operations & Access"],
   examDurationMinutes: 120,
   passingScore: 70,
