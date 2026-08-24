@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "wouter";
 import { 
   useGetExamSummary,
@@ -12,16 +12,26 @@ import {
   Target,
   Trophy,
   Activity,
-  AlertCircle
+  AlertCircle,
+  ChevronDown
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 export default function Results({ params }: { params: { sessionId: string } }) {
   const sessionId = parseInt(params.sessionId);
+  const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
+
+  const toggleTopic = (topic: string) => {
+    setExpandedTopics(prev => {
+      const next = new Set(prev);
+      if (next.has(topic)) next.delete(topic);
+      else next.add(topic);
+      return next;
+    });
+  };
 
   const { data: summary, isLoading } = useGetExamSummary(sessionId, {
     query: {
@@ -56,6 +66,13 @@ export default function Results({ params }: { params: { sessionId: string } }) {
     const s = secs % 60;
     return `${m}m ${s}s`;
   };
+
+  const reviewByTopic = new Map<string, typeof review>();
+  for (const item of review) {
+    const list = reviewByTopic.get(item.question.topic) ?? [];
+    list.push(item);
+    reviewByTopic.set(item.question.topic, list);
+  }
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
@@ -115,16 +132,49 @@ export default function Results({ params }: { params: { sessionId: string } }) {
             <CardDescription>How you performed in each area</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-5">
+            <div className="space-y-2">
               {topicScores.map((ts, i) => {
                 const percent = Math.round((ts.correct / ts.total) * 100) || 0;
+                const isOpen = expandedTopics.has(ts.topic);
+                const items = reviewByTopic.get(ts.topic) ?? [];
                 return (
-                  <div key={i}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="font-medium text-slate-700">{ts.topic}</span>
-                      <span className="text-slate-500">{ts.correct}/{ts.total} ({percent}%)</span>
-                    </div>
-                    <Progress value={percent} className="h-2" />
+                  <div key={i} className="rounded-lg border border-transparent hover:border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => toggleTopic(ts.topic)}
+                      className="w-full text-left py-2 group"
+                      aria-expanded={isOpen}
+                    >
+                      <div className="flex justify-between items-center text-sm mb-1">
+                        <span className="font-medium text-slate-700 flex items-center gap-1.5">
+                          <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                          {ts.topic}
+                        </span>
+                        <span className="text-slate-500">{ts.correct}/{ts.total} ({percent}%)</span>
+                      </div>
+                      <Progress value={percent} className="h-2" />
+                    </button>
+                    {isOpen && (
+                      <div className="pl-5 pb-3 pt-1 space-y-2">
+                        {items.length === 0 ? (
+                          <p className="text-xs text-slate-400">No question detail available for this topic.</p>
+                        ) : (
+                          items.map((item) => (
+                            <div
+                              key={item.question.id}
+                              className="flex items-start gap-2 text-xs bg-slate-50 rounded-md px-3 py-2 border border-slate-100"
+                            >
+                              {item.isCorrect ? (
+                                <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                              ) : (
+                                <XCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+                              )}
+                              <span className="text-slate-600 line-clamp-2">{item.question.prompt}</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -161,65 +211,6 @@ export default function Results({ params }: { params: { sessionId: string } }) {
         </Card>
       </div>
 
-      <h2 className="text-2xl font-bold text-slate-900 mb-6">Question Review</h2>
-      <div className="space-y-4">
-        <Accordion type="single" collapsible className="w-full">
-          {review.map((item, index) => (
-            <AccordionItem key={item.question.id} value={`item-${index}`} className="bg-white border rounded-xl mb-4 overflow-hidden shadow-sm px-2">
-              <AccordionTrigger className="hover:no-underline px-4 py-4">
-                <div className="flex items-start gap-4 text-left w-full pr-4">
-                  <div className="shrink-0 mt-1">
-                    {item.isCorrect ? (
-                      <CheckCircle2 className="w-6 h-6 text-green-500" />
-                    ) : (
-                      <XCircle className="w-6 h-6 text-red-500" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <p className="font-medium text-slate-900 line-clamp-2">{item.question.prompt}</p>
-                    <p className="text-xs text-slate-500 mt-1 uppercase tracking-wider">{item.question.topic}</p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="px-4 pb-6 pt-2 border-t border-slate-100">
-                <div className="space-y-3 mt-4">
-                  {item.question.options.map(opt => {
-                    const isSelected = item.selectedOptionIds.includes(opt.id);
-                    const isCorrect = item.correctOptionIds.includes(opt.id);
-                    
-                    let style = "border-slate-200 bg-slate-50 opacity-60";
-                    let icon = null;
-                    
-                    if (isCorrect) {
-                      style = "border-green-500 bg-green-50 font-medium text-green-900";
-                      icon = <CheckCircle2 className="w-5 h-5 text-green-600 ml-auto shrink-0" />;
-                    } else if (isSelected && !isCorrect) {
-                      style = "border-red-300 bg-red-50 text-red-900";
-                      icon = <XCircle className="w-5 h-5 text-red-500 ml-auto shrink-0" />;
-                    }
-
-                    return (
-                      <div key={opt.id} className={`flex items-center p-3 rounded-lg border-2 ${style}`}>
-                        <span className="text-sm">{opt.label}</span>
-                        {icon}
-                      </div>
-                    );
-                  })}
-                </div>
-                {item.explanation && (
-                  <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-100">
-                    <h4 className="font-bold text-blue-900 mb-2 flex items-center gap-2">
-                      <Target className="w-4 h-4" /> Explanation
-                    </h4>
-                    <p className="text-sm text-blue-800 leading-relaxed">{item.explanation}</p>
-                  </div>
-                )}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </div>
-      
       <div className="mt-8 flex justify-center">
         <Link href={`/certifications/${session.certificationId}`}>
           <Button size="lg" className="bg-blue-600 hover:bg-blue-700 shadow-md">

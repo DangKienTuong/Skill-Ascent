@@ -5,7 +5,6 @@ import {
   useSubmitAnswer, 
   useSubmitExamSession,
   getGetExamSessionQueryKey,
-  useExplainQuestion,
   useNextQuestion
 } from "@workspace/api-client-react";
 import { 
@@ -16,7 +15,7 @@ import {
   Lightbulb,
   ChevronRight,
   Loader2,
-  Sparkles
+  Bot
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,7 +23,6 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { AnswerResult } from "@workspace/api-client-react";
 import CoachPanel from "@/components/CoachPanel";
-import { Bot } from "lucide-react";
 
 export default function PracticeSession({ params }: { params: { sessionId: string } }) {
   const sessionId = parseInt(params.sessionId);
@@ -34,10 +32,8 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
   const [results, setResults] = useState<Record<number, AnswerResult>>({});
-  const [aiExplanations, setAiExplanations] = useState<Record<number, string>>({});
   const [isLoadingNext, setIsLoadingNext] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
-  const explainRequested = useRef<Set<number>>(new Set());
   
   const { data: sessionData, isLoading, refetch } = useGetExamSession(sessionId, {
     query: {
@@ -48,7 +44,6 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
 
   const submitAnswer = useSubmitAnswer();
   const submitExam = useSubmitExamSession();
-  const explainQuestion = useExplainQuestion();
   const nextQuestion = useNextQuestion();
 
   const questions = sessionData?.questions || [];
@@ -100,29 +95,6 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
       console.error("Failed to submit answer:", error);
     }
   };
-
-  // Explanations are authored once per question and cached on the server, so
-  // this is a plain per-question fetch (no per-selection payload needed).
-  const requestAiExplanation = async (questionId: number) => {
-    if (aiExplanations[questionId] || explainRequested.current.has(questionId)) return;
-    explainRequested.current.add(questionId);
-    try {
-      const result = await explainQuestion.mutateAsync({ id: questionId });
-      setAiExplanations(prev => ({ ...prev, [questionId]: result.explanation }));
-    } catch (error) {
-      explainRequested.current.delete(questionId);
-      console.error("Failed to get AI explanation:", error);
-    }
-  };
-
-  // Instant AI explanation: as soon as a practice answer is graded, fetch the
-  // cached (or first-time-generated) explanation for the current question.
-  useEffect(() => {
-    if (currentResult && currentQuestion && !aiExplanations[currentQuestion.id]) {
-      void requestAiExplanation(currentQuestion.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentResult, currentQuestion?.id]);
 
   const handleNext = async () => {
     if (isLastQuestion) {
@@ -293,26 +265,14 @@ export default function PracticeSession({ params }: { params: { sessionId: strin
                   </div>
                 )}
 
-                {aiExplanations[currentQuestion.id] ? (
-                  <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-                    <div className="flex items-center gap-2 mb-2 text-blue-700">
-                      <Sparkles className="w-4 h-4" />
-                      <span className="text-xs font-bold uppercase tracking-wider">AI Explanation</span>
-                    </div>
-                    <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed whitespace-pre-line">
-                      <p>{aiExplanations[currentQuestion.id]}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
-                    <div className="flex items-center gap-2 text-blue-700">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span className="text-xs font-bold uppercase tracking-wider">
-                        Generating AI explanation...
-                      </span>
-                    </div>
-                  </div>
-                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-4 border-blue-200 bg-white/60 text-blue-700 hover:bg-blue-50"
+                  onClick={() => setCoachOpen(true)}
+                >
+                  <Bot className="w-4 h-4 mr-2" /> Ask the Coach about this question
+                </Button>
               </div>
             </div>
           </CardContent>

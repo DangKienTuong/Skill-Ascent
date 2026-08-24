@@ -30,8 +30,12 @@ const COACH_SYSTEM_PROMPT =
 function buildCoachMessages(params: {
   history: ChatMessage[];
   context?: string;
+  learnerContext?: string;
 }): ChatMessage[] {
   const messages: ChatMessage[] = [{ role: "system", content: COACH_SYSTEM_PROMPT }];
+  if (params.learnerContext && params.learnerContext.trim()) {
+    messages.push({ role: "system", content: params.learnerContext.trim() });
+  }
   if (params.context && params.context.trim()) {
     messages.push({
       role: "system",
@@ -50,6 +54,7 @@ function buildCoachMessages(params: {
 export async function* streamCoachReply(params: {
   history: ChatMessage[];
   context?: string;
+  learnerContext?: string;
 }): AsyncGenerator<string> {
   const openai = getClient();
   const stream = await openai.chat.completions.create({

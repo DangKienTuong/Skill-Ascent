@@ -18,6 +18,7 @@ import {
 } from "../ai-service/coachAgent";
 import { ensureTopicSummary } from "../ai-service/contentPollingJob";
 import { retrieveContext } from "../lib/rag";
+import { buildLearnerContext } from "../lib/learnerContext";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
@@ -236,6 +237,21 @@ router.post("/ai/conversations/:id/stream", requireAuth, async (req, res) => {
     context = `Current practice question the learner is asking about:\n${questionContext}\n\n${context}`;
   }
 
+  // Personalize the reply with the asking learner's own progress (readiness,
+  // weak/strong topics, recent scores) alongside the study-library context.
+  let learnerContext = "";
+  try {
+    learnerContext = await buildLearnerContext({
+      userId,
+      certificationId: conversation.certificationId,
+    });
+  } catch (err) {
+    logger.warn(
+      { err },
+      "learner context build failed; continuing without personalization",
+    );
+  }
+
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -243,7 +259,11 @@ router.post("/ai/conversations/:id/stream", requireAuth, async (req, res) => {
 
   let full = "";
   try {
-    for await (const token of streamCoachReply({ history, context })) {
+    for await (const token of streamCoachReply({
+      history,
+      context,
+      learnerContext,
+    })) {
       full += token;
       res.write(`data: ${JSON.stringify({ token })}\n\n`);
     }
