@@ -2,8 +2,11 @@ import React, { useState } from "react";
 import { Link } from "wouter";
 import { 
   useGetExamSummary,
-  getGetExamSummaryQueryKey
+  getGetExamSummaryQueryKey,
+  useGetWeaknessReport,
+  getGetWeaknessReportQueryKey
 } from "@workspace/api-client-react";
+import { FocusAreaList, type FocusTopicItem } from "@/components/FocusAreaList";
 import { 
   ArrowLeft,
   CheckCircle2,
@@ -40,6 +43,17 @@ export default function Results({ params }: { params: { sessionId: string } }) {
     }
   });
 
+  // AI weakness analysis (short overview + a suggested action per weak
+  // topic) is generated in the background right after submission; poll
+  // briefly in case it hasn't landed yet.
+  const { data: weakness } = useGetWeaknessReport(sessionId, {
+    query: {
+      enabled: !!sessionId,
+      queryKey: getGetWeaknessReportQueryKey(sessionId),
+      refetchInterval: (query) => (query.state.data?.available ? false : 3000),
+    }
+  });
+
   if (isLoading) {
     return (
       <div className="p-8 max-w-5xl mx-auto space-y-6">
@@ -73,6 +87,18 @@ export default function Results({ params }: { params: { sessionId: string } }) {
     list.push(item);
     reviewByTopic.set(item.question.topic, list);
   }
+
+  const recommendationByTopic = new Map<string, string>();
+  for (const rec of weakness?.recommendations ?? []) {
+    for (const t of rec.topics) {
+      if (!recommendationByTopic.has(t)) recommendationByTopic.set(t, rec.body);
+    }
+  }
+  const focusTopics: FocusTopicItem[] = (weakTopics ?? []).map((topic) => ({
+    topic,
+    certificationId: session.certificationId,
+    analysis: recommendationByTopic.get(topic) ?? null,
+  }));
 
   return (
     <div className="p-4 sm:p-8 max-w-5xl mx-auto">
@@ -188,25 +214,10 @@ export default function Results({ params }: { params: { sessionId: string } }) {
             <CardDescription>Topics to review before your real exam</CardDescription>
           </CardHeader>
           <CardContent>
-            {weakTopics && weakTopics.length > 0 ? (
-              <ul className="space-y-3">
-                {weakTopics.map((topic, i) => (
-                  <li key={i} className="flex items-start gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
-                    <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-red-900">{topic}</p>
-                      <p className="text-xs text-red-700 mt-1">Review this section in the library</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="text-center py-8">
-                <Trophy className="w-12 h-12 text-yellow-400 mx-auto mb-3" />
-                <p className="text-slate-900 font-medium">Excellent balance!</p>
-                <p className="text-sm text-slate-500">You don't have any major weak areas.</p>
-              </div>
-            )}
+            <FocusAreaList
+              topics={focusTopics}
+              summary={weakness?.summary}
+            />
           </CardContent>
         </Card>
       </div>

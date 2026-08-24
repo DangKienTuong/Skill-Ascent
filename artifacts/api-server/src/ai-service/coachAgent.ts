@@ -175,18 +175,18 @@ Weakest topics: ${params.weakTopics.join(", ") || "none flagged"}
 ${params.context ? `\nReference material:\n${params.context}\n` : ""}
 Return JSON with this exact shape:
 {
-  "summary": "2-3 sentence overview of how the learner did and where to focus",
+  "summary": "1-2 sentence analysis of why these topics are weak, grounded in the scores above",
   "recommendations": [
     {
       "type": "focus" | "revision" | "resource",
-      "title": "short actionable title",
-      "body": "2-3 sentences of concrete advice",
+      "title": "short actionable title naming the topic",
+      "body": "ONE concise sentence: the specific learning action to take next",
       "topics": ["related topic names"],
       "priority": 1
     }
   ]
 }
-Provide 2 to 4 recommendations. Give the most important weak area priority 1, then 2, 3, etc. Focus on the weakest topics first.`,
+You MUST include exactly one "focus" recommendation for EVERY topic listed in "Weakest topics" above, each with "topics" set to a single-element array containing just that topic name. You may add up to 2 additional general "revision" or "resource" recommendations after those. Order by priority, most important weak area first.`,
       },
     ],
   });
@@ -203,6 +203,7 @@ export interface WeeklyInsight {
   title: string;
   body: string;
   trend: "up" | "down" | "flat";
+  topic: string | null;
 }
 
 // Pure AI, always runs exactly once per learner per ISO week: the caller
@@ -256,8 +257,9 @@ Current strong topics: ${params.strongTopics.join(", ") || "none"}
 Return JSON with this exact shape:
 {
   "title": "short headline (max 8 words) summarizing the week",
-  "body": "2-3 sentences: what went well, what to focus on next, and one concrete next step",
-  "trend": "up" | "down" | "flat"
+  "body": "ONE short, scannable sentence (max ~16 words): the single most useful next step",
+  "trend": "up" | "down" | "flat",
+  "topic": "the one topic this insight is most about (a declined, weak, or improved topic name), or null if none applies"
 }`,
       },
     ],
@@ -270,6 +272,9 @@ Return JSON with this exact shape:
   }
   if (parsed.trend !== "up" && parsed.trend !== "down" && parsed.trend !== "flat") {
     parsed.trend = "flat";
+  }
+  if (typeof parsed.topic !== "string" || !parsed.topic.trim()) {
+    parsed.topic = null;
   }
   return parsed;
 }

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link, useLocation } from "wouter";
+import React, { useEffect, useState } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import { 
   useGetCertification,
   useCreateExamSession,
@@ -37,6 +37,7 @@ import TopicSummaryCard from "@/components/TopicSummaryCard";
 export default function CertificationDetail({ params }: { params: { id: string } }) {
   const certId = parseInt(params.id);
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const [isStartingSession, setIsStartingSession] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   
@@ -54,6 +55,21 @@ export default function CertificationDetail({ params }: { params: { id: string }
   });
 
   const createSession = useCreateExamSession();
+
+  // A "practice this topic" link from Focus Areas / Coach recommendations
+  // pre-selects the topic and opens the session dialog automatically.
+  useEffect(() => {
+    if (!cert) return;
+    const params = new URLSearchParams(search);
+    const topicParam = params.get("topic");
+    if (!topicParam) return;
+    const matchesTopic = cert.topicBreakdown.some((tb) => tb.topic === topicParam);
+    if (!matchesTopic) return;
+    setTopic(topicParam);
+    setSessionMode(params.get("mode") === "certification" ? "certification" : "practice");
+    setDialogOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cert, search]);
 
   const openSessionDialog = (mode: "practice" | "certification") => {
     setSessionMode(mode);
@@ -165,7 +181,7 @@ export default function CertificationDetail({ params }: { params: { id: string }
             <CardHeader>
               <CardTitle>Exam Topics</CardTitle>
               <CardDescription>
-                Expand a topic for an AI-generated overview from your study library
+                Expand a topic for an overview of what it covers
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -173,7 +189,7 @@ export default function CertificationDetail({ params }: { params: { id: string }
                 {cert.topicBreakdown.map((tb, i) => (
                   <TopicSummaryCard
                     key={i}
-                    certificationId={certId}
+                    certTitle={cert.title}
                     topic={tb.topic}
                     count={tb.count}
                   />

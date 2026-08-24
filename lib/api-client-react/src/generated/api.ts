@@ -46,7 +46,6 @@ import type {
   ExamSummary,
   Explanation,
   GetLearningTeamParams,
-  GetTopicSummaryParams,
   HealthStatus,
   LabAttempt,
   LabDetail,
@@ -72,7 +71,6 @@ import type {
   SnapshotRunResult,
   SubmitExamInput,
   TeamReadiness,
-  TopicSummary,
   UpdateLearningPlanInput,
   UploadUrlRequest,
   UploadUrlResponse,
@@ -2430,90 +2428,6 @@ export function useGetWeaknessReport<TData = Awaited<ReturnType<typeof getWeakne
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetWeaknessReportQueryOptions(id,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
-export const getGetTopicSummaryUrl = (params: GetTopicSummaryParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/ai/topic-summary?${stringifiedParams}` : `/api/ai/topic-summary`
-}
-
-/**
- * @summary AI-generated study summary for a certification topic (cached)
- */
-export const getTopicSummary = async (params: GetTopicSummaryParams, options?: RequestInit): Promise<TopicSummary> => {
-
-  return customFetch<TopicSummary>(getGetTopicSummaryUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetTopicSummaryQueryKey = (params?: GetTopicSummaryParams,) => {
-    return [
-    `/api/ai/topic-summary`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getGetTopicSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getTopicSummary>>, TError = ErrorType<Error>>(params: GetTopicSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTopicSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetTopicSummaryQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTopicSummary>>> = ({ signal }) => getTopicSummary(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTopicSummary>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type GetTopicSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getTopicSummary>>>
-export type GetTopicSummaryQueryError = ErrorType<Error>
-
-
-/**
- * @summary AI-generated study summary for a certification topic (cached)
- */
-
-export function useGetTopicSummary<TData = Awaited<ReturnType<typeof getTopicSummary>>, TError = ErrorType<Error>>(
- params: GetTopicSummaryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTopicSummary>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getGetTopicSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

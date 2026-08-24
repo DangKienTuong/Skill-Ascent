@@ -34,7 +34,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { FocusAreaList, type FocusTopicItem } from "@/components/FocusAreaList";
 
 export default function Dashboard() {
   const queryClient = useQueryClient();
@@ -96,6 +96,26 @@ export default function Dashboard() {
   }
 
   if (!summary) return null;
+
+  // Match each weak topic to the AI recommendation body that most directly
+  // targets it (matching topic name, preferring the same certification), so
+  // Focus Areas can show a real suggested action rather than a generic one.
+  const analysisByTopicKey = new globalThis.Map<string, string>();
+  for (const rec of recommendations ?? []) {
+    for (const t of rec.topics) {
+      const key = `${rec.certificationId ?? ""}::${t}`;
+      if (!analysisByTopicKey.has(key)) analysisByTopicKey.set(key, rec.body);
+      if (!analysisByTopicKey.has(`::${t}`)) analysisByTopicKey.set(`::${t}`, rec.body);
+    }
+  }
+  const dashboardFocusTopics: FocusTopicItem[] = (summary.weakTopics ?? []).map((wt) => ({
+    topic: wt.topic,
+    certificationId: wt.certificationId,
+    analysis:
+      analysisByTopicKey.get(`${wt.certificationId}::${wt.topic}`) ??
+      analysisByTopicKey.get(`::${wt.topic}`) ??
+      null,
+  }));
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
@@ -248,22 +268,34 @@ export default function Dashboard() {
                   <Lightbulb className="w-4 h-4 text-amber-500" /> Weekly Insights
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-1.5">
                 {learning.insights.length > 0 ? (
                   learning.insights.slice(0, 3).map((insight) => (
-                    <div key={insight.id} className="flex items-start gap-2">
+                    <div
+                      key={insight.id}
+                      className="flex items-center gap-2 py-1.5"
+                    >
                       {trendIcon(insight.trend)}
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-1">
                           {insight.title}
                         </p>
-                        <p className="text-xs text-slate-500 line-clamp-2">{insight.body}</p>
+                        <p className="text-xs text-slate-500 line-clamp-1">{insight.body}</p>
                       </div>
+                      {insight.certificationId && insight.topic && (
+                        <Link
+                          href={`/certifications/${insight.certificationId}?topic=${encodeURIComponent(insight.topic)}`}
+                          className="shrink-0 text-slate-400 hover:text-blue-600"
+                          aria-label={`Practice ${insight.topic}`}
+                        >
+                          <ArrowRight className="w-4 h-4" />
+                        </Link>
+                      )}
                     </div>
                   ))
                 ) : (
                   <p className="text-sm text-slate-500 py-4 text-center">
-                    Complete sessions to unlock AI insights.
+                    Complete sessions to unlock weekly insights.
                   </p>
                 )}
               </CardContent>
@@ -397,46 +429,37 @@ export default function Dashboard() {
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-3">
+              <CardContent className="space-y-1">
                 {recommendations.slice(0, 4).map((rec) => (
                   <div
                     key={rec.id}
-                    className="group relative rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 p-4"
+                    className="group flex items-center gap-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 px-3 py-2"
                   >
+                    <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                        {rec.title}
+                      </p>
+                      <p className="text-xs text-slate-500 line-clamp-1">
+                        {rec.body}
+                      </p>
+                    </div>
+                    {rec.certificationId && rec.topics[0] && (
+                      <Link
+                        href={`/certifications/${rec.certificationId}?topic=${encodeURIComponent(rec.topics[0])}`}
+                        className="shrink-0 text-slate-400 hover:text-blue-600"
+                        aria-label={`Practice ${rec.topics[0]}`}
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    )}
                     <button
                       onClick={() => handleDismiss(rec.id)}
-                      className="absolute top-2 right-2 text-slate-300 hover:text-slate-500 transition-colors"
+                      className="shrink-0 text-slate-300 hover:text-slate-500 transition-colors"
                       aria-label="Dismiss"
                     >
                       <X className="w-4 h-4" />
                     </button>
-                    <div className="flex items-start gap-2 pr-5">
-                      <Lightbulb className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-1">
-                          {rec.title}
-                        </p>
-                        <p className="text-xs text-slate-500 leading-relaxed mb-2">
-                          {rec.body}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {rec.certificationCode && (
-                            <Badge variant="secondary" className="text-[10px] font-mono bg-white">
-                              {rec.certificationCode}
-                            </Badge>
-                          )}
-                          {rec.topics.slice(0, 2).map((t, i) => (
-                            <Badge
-                              key={i}
-                              variant="outline"
-                              className="text-[10px] text-slate-500"
-                            >
-                              {t}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 ))}
                 <Link href="/coach">
@@ -455,23 +478,11 @@ export default function Dashboard() {
               <CardDescription>Topics needing improvement</CardDescription>
             </CardHeader>
             <CardContent>
-              {summary.weakTopics && summary.weakTopics.length > 0 ? (
-                <ul className="space-y-3">
-                  {summary.weakTopics.map((topic, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <div className="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
-                        <Activity className="w-3 h-3" />
-                      </div>
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{topic}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="text-center py-6">
-                  <CheckCircle2 className="w-10 h-10 text-green-200 mx-auto mb-2" />
-                  <p className="text-sm text-slate-500">You're doing great! Keep practicing to identify weak spots.</p>
-                </div>
-              )}
+              <FocusAreaList
+                topics={dashboardFocusTopics}
+                emptyTitle="You're doing great!"
+                emptyBody="Keep practicing to identify weak spots."
+              />
             </CardContent>
           </Card>
 

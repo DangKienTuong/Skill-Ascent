@@ -103,6 +103,7 @@ function serializeInsight(
     weekKey: insight.weekKey,
     title: insight.title,
     body: insight.body,
+    topic: insight.topic ?? null,
     trend: insight.trend,
     status: insight.status,
     createdAt: insight.createdAt.toISOString(),
@@ -1235,6 +1236,7 @@ export async function ensureWeeklyInsight(
         weekKey,
         title: insight.title,
         body: insight.body,
+        topic: insight.topic,
         trend: insight.trend,
         status: "active",
       })

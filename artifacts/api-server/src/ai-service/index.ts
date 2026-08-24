@@ -8,7 +8,6 @@ export {
   refreshCertificationContent,
   runScheduledContentRefresh,
   getContentRefreshStatus,
-  ensureTopicSummary,
   type ContentRefreshState,
   type ContentRefreshStatus,
 } from "./contentPollingJob";

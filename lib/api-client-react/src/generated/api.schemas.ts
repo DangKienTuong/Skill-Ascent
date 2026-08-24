@@ -324,6 +324,11 @@ export interface CertProgress {
   readiness?: number;
 }
 
+export interface WeakTopicRef {
+  topic: string;
+  certificationId: number;
+}
+
 export interface DashboardSummary {
   certsStarted: number;
   sessionsCompleted: number;
@@ -331,7 +336,7 @@ export interface DashboardSummary {
   questionsAnswered: number;
   certProgress: CertProgress[];
   recentSessions: ExamSession[];
-  weakTopics?: string[];
+  weakTopics?: WeakTopicRef[];
 }
 
 export interface TeamCertScore {
@@ -411,23 +416,6 @@ export interface WeaknessReport {
   /** @nullable */
   summary?: string | null;
   recommendations: Recommendation[];
-}
-
-export type TopicSummaryStatus = typeof TopicSummaryStatus[keyof typeof TopicSummaryStatus];
-
-
-export const TopicSummaryStatus = {
-  ready: 'ready',
-  pending: 'pending',
-  unavailable: 'unavailable',
-} as const;
-
-export interface TopicSummary {
-  topic: string;
-  certificationId: number;
-  /** @nullable */
-  summary: string | null;
-  status: TopicSummaryStatus;
 }
 
 export interface LearningPlanItem {
@@ -529,6 +517,8 @@ export interface LearningInsight {
   weekKey: string;
   title: string;
   body: string;
+  /** @nullable */
+  topic?: string | null;
   trend: string;
   status: string;
   createdAt: string;
@@ -870,11 +860,6 @@ limit?: number;
 export type ListExamSessionsParams = {
 certificationId?: number;
 status?: string;
-};
-
-export type GetTopicSummaryParams = {
-certificationId: number;
-topic: string;
 };
 
 export type GetLearningTeamParams = {

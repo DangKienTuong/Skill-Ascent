@@ -22,6 +22,7 @@ export const learningInsightsTable = pgTable(
     weekKey: text("week_key").notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
+    topic: text("topic"),
     trend: text("trend").notNull().default("flat"),
     status: text("status").notNull().default("active"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

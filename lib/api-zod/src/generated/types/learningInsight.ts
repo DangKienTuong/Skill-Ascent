@@ -15,6 +15,8 @@ export interface LearningInsight {
   weekKey: string;
   title: string;
   body: string;
+  /** @nullable */
+  topic?: string | null;
   trend: string;
   status: string;
   createdAt: string;

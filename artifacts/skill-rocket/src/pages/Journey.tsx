@@ -31,7 +31,6 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -347,33 +346,33 @@ export default function Journey() {
             Weekly Insights
           </h2>
           {overview.insights.length > 0 ? (
-            <div className="space-y-3">
+            <Card className="shadow-sm divide-y divide-border overflow-hidden">
               {overview.insights.map((insight) => (
-                <Card key={insight.id} className="shadow-sm">
-                  <CardContent className="p-4">
-                    <div className="flex items-start gap-2">
-                      <TrendIcon trend={insight.trend} />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {insight.title}
-                        </p>
-                        <p className="text-xs text-slate-500 leading-relaxed mt-1">
-                          {insight.body}
-                        </p>
-                        {insight.certificationTitle && (
-                          <Badge
-                            variant="secondary"
-                            className="text-[10px] mt-2 bg-white"
-                          >
-                            {insight.certificationTitle}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                <div
+                  key={insight.id}
+                  className="flex items-center gap-2 px-4 py-3"
+                >
+                  <TrendIcon trend={insight.trend} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                      {insight.title}
+                    </p>
+                    <p className="text-xs text-slate-500 line-clamp-1">
+                      {insight.body}
+                    </p>
+                  </div>
+                  {insight.certificationId && insight.topic && (
+                    <Link
+                      href={`/certifications/${insight.certificationId}?topic=${encodeURIComponent(insight.topic)}`}
+                      className="shrink-0 text-slate-400 hover:text-blue-600"
+                      aria-label={`Practice ${insight.topic}`}
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  )}
+                </div>
               ))}
-            </div>
+            </Card>
           ) : (
             <Card className="shadow-sm">
               <CardContent className="p-6 text-center">

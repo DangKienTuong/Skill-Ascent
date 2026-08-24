@@ -2,9 +2,9 @@
 // Content Agent
 //
 // Authors and refreshes the static content learners read: exam/practice
-// questions and topic study summaries. Every function here is only ever
-// invoked from `contentPollingJob.ts` (scheduled sweep or manager-triggered
-// on-request refresh) — never synchronously inside a learner-facing request.
+// questions. Every function here is only ever invoked from
+// `contentPollingJob.ts` (scheduled sweep or manager-triggered on-request
+// refresh) — never synchronously inside a learner-facing request.
 // Learner-facing routes only ever read what this agent has already written to
 // the database.
 // -----------------------------------------------------------------------------
@@ -71,39 +71,6 @@ ${wantMulti ? "Mark two or more options as correct." : "Exactly one option must 
   }
   parsed.type = wantMulti ? "multi_select" : "multiple_choice";
   return parsed;
-}
-
-// On-request/combine: generates a topic study summary from reference material
-// gathered elsewhere (RAG context). The caller is responsible for caching the
-// result so this never runs twice for the same (certification, topic) pair.
-export async function generateTopicSummary(params: {
-  certTitle: string;
-  certCode: string;
-  topic: string;
-  context?: string;
-}): Promise<string> {
-  const openai = getClient();
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    temperature: 0.4,
-    messages: [
-      {
-        role: "system",
-        content:
-          "You are a cloud certification tutor. Write a focused study summary for an " +
-          "exam topic. Use Markdown with a short intro paragraph followed by a bullet " +
-          "list of the key concepts a learner must know. Keep it under 200 words. Do " +
-          "not use emojis.",
-      },
-      {
-        role: "user",
-        content: `Write a study summary for the topic "${params.topic}" within the "${params.certTitle}" (${params.certCode}) certification exam.${
-          params.context ? `\n\nReference material to ground the summary:\n${params.context}` : ""
-        }`,
-      },
-    ],
-  });
-  return completion.choices[0]?.message?.content?.trim() ?? "";
 }
 
 export { aiEnabled } from "./client";

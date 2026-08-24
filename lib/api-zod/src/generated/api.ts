@@ -568,7 +568,10 @@ export const GetDashboardSummaryResponse = zod.object({
   "startedAt": zod.string(),
   "completedAt": zod.string().nullish()
 })),
-  "weakTopics": zod.array(zod.string()).optional()
+  "weakTopics": zod.array(zod.object({
+  "topic": zod.string(),
+  "certificationId": zod.number()
+})).optional()
 })
 
 
@@ -735,22 +738,6 @@ export const GetWeaknessReportResponse = zod.object({
 
 
 /**
- * @summary AI-generated study summary for a certification topic (cached)
- */
-export const GetTopicSummaryQueryParams = zod.object({
-  "certificationId": zod.coerce.number(),
-  "topic": zod.coerce.string()
-})
-
-export const GetTopicSummaryResponse = zod.object({
-  "topic": zod.string(),
-  "certificationId": zod.number(),
-  "summary": zod.string().nullable(),
-  "status": zod.enum(['ready', 'pending', 'unavailable'])
-})
-
-
-/**
  * @summary Learner's journey overview (plans, readiness, insights, next action)
  */
 export const GetLearningOverviewResponse = zod.object({
@@ -774,6 +761,7 @@ export const GetLearningOverviewResponse = zod.object({
   "weekKey": zod.string(),
   "title": zod.string(),
   "body": zod.string(),
+  "topic": zod.string().nullish(),
   "trend": zod.string(),
   "status": zod.string(),
   "createdAt": zod.string()
@@ -1062,6 +1050,7 @@ export const ListLearningInsightsResponseItem = zod.object({
   "weekKey": zod.string(),
   "title": zod.string(),
   "body": zod.string(),
+  "topic": zod.string().nullish(),
   "trend": zod.string(),
   "status": zod.string(),
   "createdAt": zod.string()

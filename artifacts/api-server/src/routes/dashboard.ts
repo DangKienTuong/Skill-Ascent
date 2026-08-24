@@ -50,13 +50,18 @@ router.get("/dashboard/summary", requireAuth, async (_req, res) => {
     : 0;
 
   const sessionIds = sessions.map((s) => s.id);
+  const certIdBySessionId = new Map(sessions.map((s) => [s.id, s.certificationId]));
   let questionsAnswered = 0;
   const wrongByTopic = new Map<string, { wrong: number; total: number }>();
+  // For linking each weak topic back into practice content, track which
+  // certification most of its wrong answers came from.
+  const certCountByTopic = new Map<string, Map<number, number>>();
   if (sessionIds.length) {
     const answers = await db
       .select({
         isCorrect: examAnswersTable.isCorrect,
         topic: questionsTable.topic,
+        sessionId: examAnswersTable.sessionId,
       })
       .from(examAnswersTable)
       .innerJoin(
@@ -70,6 +75,13 @@ router.get("/dashboard/summary", requireAuth, async (_req, res) => {
       agg.total += 1;
       if (!a.isCorrect) agg.wrong += 1;
       wrongByTopic.set(a.topic, agg);
+
+      const certId = certIdBySessionId.get(a.sessionId);
+      if (certId != null) {
+        const counts = certCountByTopic.get(a.topic) ?? new Map<number, number>();
+        counts.set(certId, (counts.get(certId) ?? 0) + 1);
+        certCountByTopic.set(a.topic, counts);
+      }
     }
   }
 
@@ -104,7 +116,14 @@ router.get("/dashboard/summary", requireAuth, async (_req, res) => {
 
   const weakTopics = [...wrongByTopic.entries()]
     .filter(([, v]) => v.wrong / v.total >= 0.4)
-    .map(([topic]) => topic)
+    .map(([topic]) => {
+      const counts = certCountByTopic.get(topic);
+      const certificationId = counts
+        ? [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0]
+        : null;
+      return { topic, certificationId };
+    })
+    .filter((t): t is { topic: string; certificationId: number } => t.certificationId != null)
     .slice(0, 5);
 
   res.json({

@@ -15,29 +15,14 @@
 // the whole critical section, releasing the client back to the pool only
 // once we're done.
 //
-// Two independent namespaces keep keys from colliding across resource types:
+// A single namespace keys resource locks:
 //   1 = question explanation, keyed by question id
-//   2 = topic summary, keyed by hashtext(certificationId || topic)
 // -----------------------------------------------------------------------------
-import { db, pool } from "@workspace/db";
-import { sql } from "drizzle-orm";
+import { pool } from "@workspace/db";
 
 export const LOCK_NAMESPACE = {
   QUESTION_EXPLANATION: 1,
-  TOPIC_SUMMARY: 2,
 } as const;
-
-/** Deterministic 32-bit-ish key for a (certificationId, topic) pair. */
-export async function topicLockKey(
-  certificationId: number,
-  topic: string,
-): Promise<number> {
-  const result = await db.execute(
-    sql`select hashtext(${`${certificationId}::${topic}`}) as key`,
-  );
-  const row = result.rows?.[0] as { key: number } | undefined;
-  return row?.key ?? 0;
-}
 
 /**
  * Run `fn` only if the (namespace, key) advisory lock is free; otherwise

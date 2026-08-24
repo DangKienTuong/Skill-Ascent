@@ -8,6 +8,8 @@ import {
   useUpdateLearningPlan,
   useToggleLearningPlanItem,
   useLaunchLearningPlanItem,
+  useListRecommendations,
+  getListRecommendationsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
@@ -39,6 +41,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { FocusAreaList } from "@/components/FocusAreaList";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -80,6 +83,9 @@ function RoadmapTab({ certId }: { certId: number }) {
   const [, setLocation] = useLocation();
   const { data: detail, isLoading } = useGetLearningPlan(certId, {
     query: { queryKey: getGetLearningPlanQueryKey(certId) },
+  });
+  const { data: recommendations } = useListRecommendations({
+    query: { queryKey: getListRecommendationsQueryKey() },
   });
   const updatePlan = useUpdateLearningPlan();
   const toggleItem = useToggleLearningPlanItem();
@@ -411,17 +417,19 @@ function RoadmapTab({ certId }: { certId: number }) {
               <CardTitle className="text-base">Focus Areas</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {detail.weakTopics.map((t) => (
-                  <Badge
-                    key={t}
-                    variant="outline"
-                    className="text-red-600 border-red-200"
-                  >
-                    {t}
-                  </Badge>
-                ))}
-              </div>
+              <FocusAreaList
+                topics={detail.weakTopics.map((t) => {
+                  const rec = (recommendations ?? []).find(
+                    (r) =>
+                      r.certificationId === certId && r.topics.includes(t),
+                  );
+                  return {
+                    topic: t,
+                    certificationId: certId,
+                    analysis: rec?.body ?? null,
+                  };
+                })}
+              />
             </CardContent>
           </Card>
         )}

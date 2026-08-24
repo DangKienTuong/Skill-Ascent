@@ -4,7 +4,6 @@ import {
   aiConversationsTable,
   aiMessagesTable,
   recommendationsTable,
-  aiTopicSummariesTable,
   certificationsTable,
   examSessionsTable,
 } from "@workspace/db";
@@ -16,7 +15,6 @@ import {
   generateWeaknessReport,
   type ChatMessage,
 } from "../ai-service/coachAgent";
-import { ensureTopicSummary } from "../ai-service/contentPollingJob";
 import { retrieveContext } from "../lib/rag";
 import { buildLearnerContext } from "../lib/learnerContext";
 import { logger } from "../lib/logger";
@@ -429,72 +427,6 @@ router.get(
     });
   },
 );
-
-// Read-only from the learner's perspective: this route never calls the
-// Content Agent inline. It only ever reads `ai_topic_summaries`, which is
-// populated exclusively by `ai-service/contentPollingJob.ts` (the scheduled
-// sweep or a manager-triggered refresh). On a cache miss we kick off that
-// same job in the background (fire-and-forget, after responding) so the
-// topic gets warmed for next time, guarded by its per-topic advisory lock so
-// concurrent learners hitting the same cold topic never cause more than one
-// generation. The response itself carries a `status` so the frontend can
-// show "not ready yet" instead of a fake wait.
-router.get("/ai/topic-summary", requireAuth, async (req, res) => {
-  const certificationId = Number(req.query.certificationId);
-  const topic = String(req.query.topic ?? "").trim();
-  if (!Number.isInteger(certificationId) || !topic) {
-    res
-      .status(400)
-      .json({ error: "certificationId and topic are required" });
-    return;
-  }
-
-  const [cert] = await db
-    .select()
-    .from(certificationsTable)
-    .where(eq(certificationsTable.id, certificationId))
-    .limit(1);
-  if (!cert) {
-    res.status(404).json({ error: "Certification not found" });
-    return;
-  }
-
-  const [cached] = await db
-    .select()
-    .from(aiTopicSummariesTable)
-    .where(
-      and(
-        eq(aiTopicSummariesTable.certificationId, certificationId),
-        eq(aiTopicSummariesTable.topic, topic),
-      ),
-    )
-    .limit(1);
-  if (cached) {
-    res.json({
-      topic,
-      certificationId,
-      summary: cached.summary,
-      status: "ready",
-    });
-    return;
-  }
-
-  if (!aiEnabled()) {
-    res.json({
-      topic,
-      certificationId,
-      summary: null,
-      status: "unavailable",
-    });
-    return;
-  }
-
-  res.json({ topic, certificationId, summary: null, status: "pending" });
-
-  void ensureTopicSummary(cert, topic).catch((err) =>
-    logger.warn({ err, certificationId, topic }, "topic summary warm-up failed"),
-  );
-});
 
 // ---------------------------------------------------------------------------
 // Weakness report generation (shared by exam submit hook + on-demand endpoint)

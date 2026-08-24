@@ -7,6 +7,7 @@
  */
 import type { CertProgress } from './certProgress';
 import type { ExamSession } from './examSession';
+import type { WeakTopicRef } from './weakTopicRef';
 
 export interface DashboardSummary {
   certsStarted: number;
@@ -15,5 +16,5 @@ export interface DashboardSummary {
   questionsAnswered: number;
   certProgress: CertProgress[];
   recentSessions: ExamSession[];
-  weakTopics?: string[];
+  weakTopics?: WeakTopicRef[];
 }

@@ -5,12 +5,8 @@
  * Skills Rocket API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { TopicSummaryStatus } from './topicSummaryStatus';
 
-export interface TopicSummary {
+export interface WeakTopicRef {
   topic: string;
   certificationId: number;
-  /** @nullable */
-  summary: string | null;
-  status: TopicSummaryStatus;
 }
