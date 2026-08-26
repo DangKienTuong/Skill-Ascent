@@ -16,6 +16,14 @@ What we learned: grounding an AI coach in real content is only as safe as the pl
 
 The biggest overall challenge was keeping the learner-facing experience completely unaffected while all of this infrastructure work happened underneath: exam sessions, scoring, and the coach all read from the same DB-first content layer regardless of whether a chunk came from seeded data, a manager upload, or a fetched link.
 
+## AI-Synthesized Practice Questions
+
+A fixed set of seed questions gets memorized fast, and official test-prep material for these certifications is limited and often reused verbatim across prep tools — learners quickly run out of genuinely new practice. Skills Rocket solves this by treating the question bank as something that grows over time instead of a one-time data dump.
+
+Each certification starts with a base layer of seed questions plus real training content sourced from the certification's official provider (AWS Skill Builder, Microsoft Learn, or Google Cloud Skills Boost). That seed content is chunked and embedded into the same vector store the AI Learning Coach uses for RAG. On top of that, a content agent periodically checks every certification's question bank, broken down by topic and difficulty, and tops up any bucket that's too thin: it retrieves the most relevant grounded context for that topic via RAG, then prompts an AI model to author a new exam-grade multiple-choice or multiple-response question anchored in that context, complete with an explanation. The result is persisted alongside the original seed questions, tagged internally as `source: "ai"` (versus `source: "seed"` for the original hand-authored set), so practice and exam sessions draw from a fixed foundation plus a continuously enriched, AI-authored layer rather than either one alone.
+
+This top-up runs two ways: automatically on a recurring scheduled sweep across all certifications, and on demand when a manager clicks "Refresh content" for a specific certification from the manager dashboard. Either way, generation always happens ahead of time in the background — learner-facing practice and exam sessions only ever read questions that have already been written to the database, never generating a question live during a session.
+
 ## Built with
 
 TypeScript, Node.js, React, Vite, Express, PostgreSQL, Drizzle ORM, pgvector, Zod, Orval (OpenAPI codegen), Clerk (authentication), OpenAI API (question generation, embeddings, RAG chat), Replit Object Storage, Monaco Editor, React Flow, pnpm workspaces, esbuild
