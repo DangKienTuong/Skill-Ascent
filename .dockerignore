@@ -1,0 +1,11 @@
+.git
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.local
+.cache
+.agents
+.env
+.env.*
+!.env.example
+*.pptx
